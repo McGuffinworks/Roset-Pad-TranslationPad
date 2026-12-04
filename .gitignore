@@ -1,0 +1,12 @@
+# private: people's voices and words
+takes/
+events.log
+*.log
+MACHINE.md
+# local
+models/
+openvino-models/
+.venv*/
+__pycache__/
+*.bak*
+*.part

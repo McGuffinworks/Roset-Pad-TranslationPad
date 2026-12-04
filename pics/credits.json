@@ -1,0 +1,170 @@
+{
+ "en-place.jpg": {
+  "title": "Big Ben",
+  "author": "Christian David",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Elizabeth_Tower_and_the_north_front_of_the_Palace_of_Westminster,_London.jpg"
+ },
+ "en-flower.jpg": {
+  "title": "Rosa 'Peace'",
+  "author": "Hobbykafe",
+  "license": "CC BY-SA 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Rose.A.Mailend1.jpg"
+ },
+ "ru-place.jpg": {
+  "title": "Saint Basil's Cathedral",
+  "author": "Tsy1980",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Saint_Basil%27s_Cathedral_in_Moscow.jpg"
+ },
+ "ru-flower.jpg": {
+  "title": "Matricaria chamomilla",
+  "author": "Alvesgaspar",
+  "license": "CC BY-SA 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Matricaria_February_2008-1.jpg"
+ },
+ "vi-place.jpg": {
+  "title": "Hạ Long Bay",
+  "author": "Taewangkorea",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Ha_Long_Bay_in_2019.jpg"
+ },
+ "vi-flower.jpg": {
+  "title": "Nelumbo nucifera",
+  "author": "T.Voekler",
+  "license": "CC BY-SA 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Sacred_lotus_Nelumbo_nucifera.jpg"
+ },
+ "it-place.jpg": {
+  "title": "Colosseum",
+  "author": "FeaturedPics",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Colosseo_2020.jpg"
+ },
+ "it-flower.jpg": {
+  "title": "Lilium candidum",
+  "author": "Zachi Evenor",
+  "license": "CC BY 2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:ShoshanTzachor-2-wiki-Zachi-Evenor.jpg"
+ },
+ "fr-place.jpg": {
+  "title": "Eiffel Tower",
+  "author": "Benh LIEU SONG",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Tour_Eiffel_Wikimedia_Commons_(cropped).jpg"
+ },
+ "fr-flower.jpg": {
+  "title": "Iris pseudacorus",
+  "author": "Myrabella",
+  "license": "CC BY-SA 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Iris_pseudacorus_iris_des_marais.jpg"
+ },
+ "es-place.jpg": {
+  "title": "Alhambra",
+  "author": "Jebulon",
+  "license": "CC0",
+  "source": "https://commons.wikimedia.org/wiki/File:Dawn_Charles_V_Palace_Alhambra_Granada_Andalusia_Spain.jpg"
+ },
+ "es-flower.jpg": {
+  "title": "Dianthus caryophyllus",
+  "author": "草花写真館",
+  "license": "CC BY-SA 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:W_carnation4051.jpg"
+ },
+ "ca-place.jpg": {
+  "title": "Sagrada Família",
+  "author": "Canaan",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:SF_maig_2_cropped.jpg"
+ },
+ "ca-flower.jpg": {
+  "title": "Spartium junceum",
+  "author": "Hans Hillewaert",
+  "license": "CC BY-SA 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Spartium_junceum_(habitus).jpg"
+ },
+ "de-place.jpg": {
+  "title": "Neuschwanstein Castle",
+  "author": "AuHaidhausen",
+  "license": "CC BY 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Schloss_Neuschwanstein_(45_mm).jpg"
+ },
+ "de-flower.jpg": {
+  "title": "Centaurea cyanus",
+  "author": "Orikrin1998",
+  "license": "CC BY 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Centaurea_cyanus_flower_001.jpg"
+ },
+ "nl-place.jpg": {
+  "title": "Kinderdijk",
+  "author": "Lucas Hirschegger",
+  "license": "CC BY-SA 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:KinderdijkMolens02.jpg"
+ },
+ "nl-flower.jpg": {
+  "title": "Tulip",
+  "author": "Dina L",
+  "license": "CC0",
+  "source": "https://commons.wikimedia.org/wiki/File:%D7%A6%D7%91%D7%A2%D7%95%D7%A0%D7%99%D7%9D.JPG"
+ },
+ "sv-place.jpg": {
+  "title": "Vasa (ship)",
+  "author": "JavierKohen",
+  "license": "CC BY-SA 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:The_Vasa_from_the_Bow.jpg"
+ },
+ "sv-flower.jpg": {
+  "title": "Campanula rotundifolia",
+  "author": "",
+  "license": "CC BY-SA 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Campanula_rotondifolia.jpg"
+ },
+ "no-place.jpg": {
+  "title": "Geirangerfjord",
+  "author": "Andreas Trepte",
+  "license": "CC BY-SA 2.5",
+  "source": "https://commons.wikimedia.org/wiki/File:Geirangerfjord_.jpg"
+ },
+ "no-flower.jpg": {
+  "title": "Saxifraga cotyledon",
+  "author": "Banangraut",
+  "license": "CC BY-SA 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Bergfrue,_Chondrosea_cotyledon.jpg"
+ },
+ "da-place.jpg": {
+  "title": "Kronborg",
+  "author": "ArildV",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Kronborg_April_2026_10.jpg"
+ },
+ "da-flower.jpg": {
+  "title": "Argyranthemum frutescens",
+  "author": "Dryas",
+  "license": "CC BY-SA 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Argyranthemum_frutescens_subsp._canariae.JPG"
+ },
+ "hy-place.jpg": {
+  "title": "Khor Virap",
+  "author": "Diego Delso",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Monasterio_Khor_Virap,_Armenia,_2016-10-01,_DD_25.jpg"
+ },
+ "hy-flower.jpg": {
+  "title": "Myosotis",
+  "author": "Sedum Tauno Erik",
+  "license": "CC BY-SA 2.5",
+  "source": "https://commons.wikimedia.org/wiki/File:Myosotis_arvensis_ois.JPG"
+ },
+ "uk-place.jpg": {
+  "title": "Kyiv Pechersk Lavra",
+  "author": "Falin",
+  "license": "CC BY-SA 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:%D0%9B%D0%B0%D0%B2%D1%80%D0%B0.jpg"
+ },
+ "uk-flower.jpg": {
+  "title": "Helianthus annuus",
+  "author": "Fir0002",
+  "license": "GFDL 1.2",
+  "source": "https://commons.wikimedia.org/wiki/File:Sunflower_sky_backdrop.jpg"
+ }
+}

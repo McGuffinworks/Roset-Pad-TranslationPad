@@ -1,0 +1,1887 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roset Pad</title>
+<style>
+  :root { color-scheme: dark; --bg:#12161b; --panel:#161c23; --line:#31404d; --btn:#1b222b; --fg:#e8eef4; --dim:#93a4b5;
+          --en:#8ec5ff; --xx:#f0a58a; --ok:#7fd49a; --rec:#9f2d22; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.45 system-ui, sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:16px 16px 50vh; }
+  h1 { font-size:17px; font-weight:620; margin:0; display:flex; justify-content:space-between; align-items:baseline; }
+  h1 small { color:var(--dim); font-size:12px; font-weight:400; }
+  .bar { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .bar button, .bar select { font:inherit; color:inherit; background:var(--btn); border:1px solid var(--line); border-radius:9px; padding:5px 10px; min-height:34px; }
+  .bar button.on { border-color:var(--en); color:#d7ebff; }
+  .bar button:focus-visible, .bar select:focus-visible, button:focus-visible { outline:2px solid var(--ok); outline-offset:1px; }
+  .bar .k { color:var(--dim); font:11px ui-monospace, monospace; margin-left:4px; }
+  .label { color:var(--dim); font-size:11px; letter-spacing:.08em; text-transform:uppercase; align-self:center; margin-right:2px; }
+  .speakers { display:flex; gap:10px; margin-top:14px; }
+  .spk { flex:1; padding:14px; border-radius:14px; border:2px solid var(--line); background:var(--panel); opacity:.6; transition:all .12s; }
+  .spk .who { font-size:20px; font-weight:650; }
+  .spk .key { color:var(--dim); font:12px ui-monospace, monospace; }
+  .spk.turn { opacity:1; }
+  .spk.en.turn { border-color:var(--en); }
+  .spk.xx.turn { border-color:var(--xx); }
+  .spk.rec { background:#2a1714; border-color:#ff6b5a; opacity:1; }
+  body.latched .spk.rec .state::after { content:" 🔒 hands-free"; color:#ffb4a8; }
+  .spk .state { float:right; font-size:11px; color:var(--dim); }
+  #status { min-height:20px; margin-top:8px; color:var(--dim); font-size:13px; }
+  #status.err { color:#ffb4a8; }
+  .backlog { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:8px; margin:0 0 8px; padding:6px 10px; border-radius:10px;
+             border:1px solid var(--ok); background:var(--panel); font-size:13px; color:var(--dim); }
+  .backlog b { color:var(--fg); font-size:15px; }
+  .backlog.many { border-color:#ff8a65; background:#2a1c18; color:#ffcbb8; }
+  .backlog button, .pbar button, .pbar select { font:inherit; color:inherit; background:var(--btn); border:1px solid var(--line); border-radius:8px; padding:2px 10px; min-height:30px; cursor:pointer; }
+  .player { margin-top:12px; padding:10px; border-radius:14px; background:var(--panel); border:1px solid var(--line); }
+  .player .now { font-size:14px; min-height:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .player .now.en { color:var(--en); } .player .now.xx { color:var(--xx); }
+  .pbar { display:flex; align-items:center; gap:6px; margin-top:8px; flex-wrap:wrap; }
+  .pbar input[type=range] { flex:1; min-width:90px; accent-color:var(--en); }
+  .wdot { width:10px; height:10px; border-radius:50%; background:var(--line); align-self:center; }
+  .wdot.ready { background:var(--ok); } .wdot.loading, .wdot.busy { background:#ffd166; }
+  .wtxt { color:var(--dim); font-size:13px; align-self:center; }
+  .who { font-weight:600; } .who.s1 { color:#8ec5ff; } .who.s2 { color:#f0a58a; } .who.s3 { color:#c9b6ff; } .who.s4 { color:#7fd49a; }
+  .take { padding:12px; border-radius:14px; background:var(--panel); border:1px solid var(--line); }
+  .take-head { display:grid; grid-template-columns:1fr 1fr; gap:12px; color:var(--dim); font-size:11px; letter-spacing:.08em; text-transform:uppercase; padding-bottom:6px; border-bottom:1px solid var(--line); }
+  .take-head .h-xx { color:var(--xx); } .take-head .h-en { color:var(--en); }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:8px 4px; border-bottom:1px solid #222b34; border-radius:8px; }
+  .row:last-child { border-bottom:0; }
+  .row.playing { background:#1a2530; box-shadow:inset 3px 0 0 var(--ok); }
+  .cell { font-size:17px; line-height:1.5; min-width:0; overflow-wrap:anywhere; }
+  .cell.en { color:#dbe9f7; }
+  .cell .lpPlay, .cell .viPlay { margin-left:6px; font-size:11px; color:var(--dim); background:var(--btn); border:1px solid var(--line); border-radius:6px; padding:0 7px; cursor:pointer; vertical-align:middle; }
+  .row.playing .lpPlay { color:var(--ok); border-color:var(--ok); }
+  .sw.now { background:#2f4a2f; color:#d9ffd9; border-radius:4px; box-shadow:0 0 0 2px #2f4a2f; }
+  .take .meta { margin-top:4px; }
+  @media (max-width: 560px) { .row, .take-head { grid-template-columns:1fr; } }
+  #follow { position:fixed; right:16px; bottom:16px; z-index:30; font:inherit; font-size:15px; font-weight:600; cursor:pointer;
+            padding:10px 16px; border-radius:999px; color:var(--fg); background:#1b222bee; border:1px solid var(--line);
+            box-shadow:0 4px 16px #0008; }
+  #follow.on { border-color:var(--ok); color:#d9ffd9; background:#16261bee; }
+  body.in-split #follow { bottom:64px; }
+  .bigbtn { width:100%; margin-top:12px; min-height:52px; font:inherit; font-size:18px; font-weight:600; color:#d7ebff; cursor:pointer;
+            background:linear-gradient(90deg, #2a1e1b, #1b2633); border:1px solid var(--en); border-radius:14px; }
+  .bigbtn .k { color:var(--dim); font:12px ui-monospace, monospace; margin-left:8px; }
+  .pane-head { display:flex; justify-content:space-between; align-items:center; }
+  .onair { visibility:hidden; font:700 12px/1 system-ui; letter-spacing:.12em; color:#fff; background:#d32f2f; border-radius:7px; padding:5px 9px;
+           box-shadow:0 0 12px #ff3b3b99; }
+  .pane.live { box-shadow:inset 0 0 0 4px #ff3b3b, inset 0 0 40px #ff3b3b44; border-radius:12px; }
+  .pane.live .onair { visibility:visible; animation:onair 1.2s ease-in-out infinite; }
+  @keyframes onair { 50% { opacity:.55; } }
+  .bubble { position:relative; }
+  .bubble.livebub { border-style:dashed; border-color:#ff6b5a; background:#1d1617; color:#ffd9d4; }
+  .livetag2 { font-size:11px; letter-spacing:.1em; color:#ff8a7a; text-transform:uppercase; }
+  .bubble .bplay { float:right; margin:0 0 4px 8px; font-size:12px; color:var(--dim); background:var(--btn); border:1px solid var(--line); border-radius:7px; padding:0 8px; cursor:pointer; }
+  .bubble.sel { border-color:#ffd166; }
+  .bubble.playing .bplay { color:var(--ok); border-color:var(--ok); }
+  .split-bar input[type=range] { flex:0 1 220px; accent-color:var(--en); }
+  #split { position:fixed; inset:0; z-index:20; background:var(--bg); display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr auto; gap:0; }
+  #split[hidden] { display:none; }
+  #split .pane.en { order:1; } #split .pane.xx { order:2; } #split .split-bar { order:3; }
+  #split.swap .pane.en { order:2; } #split.swap .pane.xx { order:1; }
+  .pane.en { border-right:1px solid var(--line); } #split.swap .pane.xx { border-right:1px solid var(--line); } #split.swap .pane.en { border-right:0; }
+  .speakers.swap { flex-direction:row-reverse; }
+  .pane { display:flex; flex-direction:column; min-height:0; border-right:1px solid var(--line); }
+  .pane.en { border-right:0; }
+  .pane-head { padding:10px 16px; font-size:12px; letter-spacing:.1em; text-transform:uppercase; border-bottom:1px solid var(--line); }
+  .pane.xx .pane-head { color:var(--xx); } .pane.en .pane-head { color:var(--en); }
+  .pane-body { flex:1; overflow-y:auto; padding:40vh 16px 50vh; display:flex; flex-direction:column; gap:10px; }
+  .bubble { max-width:92%; padding:10px 14px; border-radius:16px; background:var(--panel); border:1px solid var(--line); font-size:20px; line-height:1.5; cursor:pointer; }
+  .bubble.from-en { align-self:flex-end; } .bubble.from-xx { align-self:flex-start; }
+  .bubble.s2 { background:#231c1a; } .bubble.s3 { background:#1f1b29; } .bubble.s4 { background:#1a241d; }
+  .bubble .who { font-size:12px; }
+  .bubble.playing { border-color:var(--ok); box-shadow:0 0 0 2px var(--ok); }
+  .split-bar { grid-column:1 / span 2; display:flex; gap:10px; align-items:center; padding:8px 16px; border-top:1px solid var(--line); background:var(--panel); color:var(--dim); font-size:13px; }
+  .split-bar #splitStatus { flex:1; }
+  .split-bar button { font:inherit; color:inherit; background:var(--btn); border:1px solid var(--line); border-radius:8px; padding:3px 12px; cursor:pointer; }
+  .voicehelp { margin:8px 0 0; font-size:13px; line-height:1.4; color:var(--fg); }
+  .voicehelp details { margin-top:6px; }
+  .voicehelp summary { cursor:pointer; font-size:12px; letter-spacing:.04em; color:var(--dim); }
+  .voicehelp p { margin:6px 0 0; }
+  .svcard { margin:8px 0 0; padding:8px; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
+  .svtop { display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:13px; }
+  .svtop select { font:inherit; color:var(--fg); background:var(--btn); border:1px solid var(--line); border-radius:8px; padding:2px 6px; }
+  button.prev { font:inherit; font-size:12px; padding:2px 8px; border-radius:8px; border:1px solid var(--line); background:var(--btn); color:var(--fg); cursor:pointer; }
+  .svsaid { margin-top:4px; font-size:12px; line-height:1.35; color:var(--dim); }
+  @media (max-width: 700px) { #split { grid-template-columns:1fr; grid-template-rows:1fr 1fr auto; } .split-bar { grid-column:1; } }
+  .lp { display:flex; align-items:center; gap:6px; margin-top:8px; }
+  .lp button { font:inherit; font-size:12px; color:var(--dim); background:var(--btn); border:1px solid var(--line); border-radius:7px; padding:1px 9px; min-height:26px; cursor:pointer; }
+  .lp input[type=range] { flex:1; accent-color:var(--xx); }
+  .line.playing { box-shadow:0 0 0 2px var(--ok); }
+  .line.playing .lpPlay { color:var(--ok); border-color:var(--ok); }
+  .ptime { color:var(--dim); font:12px ui-monospace, monospace; min-width:70px; text-align:right; }
+  #live { margin-top:8px; padding:10px 12px; border-radius:12px; border:1px dashed var(--en); background:#141b24; }
+  #live .src { color:var(--dim); font-size:14px; } #live .dst { font-size:18px; margin-top:2px; }
+  #log { margin-top:10px; display:flex; flex-direction:column; gap:10px; }
+  .line { padding:12px; border-radius:12px; background:var(--panel); border-left:4px solid var(--line); }
+  .line.from-en { border-left-color:var(--en); }
+  .line.from-xx { border-left-color:var(--xx); }
+  .line .src { color:var(--dim); font-size:13px; }
+  .line .dst { font-size:19px; margin-top:4px; }
+  .line .meta { color:var(--dim); font-size:11px; margin-top:6px; display:flex; gap:10px; }
+  .line .meta button { font:inherit; color:var(--dim); background:none; border:1px solid var(--line); border-radius:6px; padding:0 8px; cursor:pointer; }
+  .take .row { border-top:0 !important; border-bottom:0; padding-top:2px; padding-bottom:2px; }
+  .take .row.para:not(:first-child) { border-top:1px solid rgba(255,255,255,.14) !important; margin-top:14px; padding-top:14px; }
+  .flags { display:inline-flex; gap:5px; margin-left:8px; vertical-align:-.1em; }
+  .flags img { height:.95em; width:auto; border-radius:2px; box-shadow:0 0 0 1px rgba(255,255,255,.25); }
+  .travel { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; } .travel[hidden] { display:none; }
+  .travel img { height:18px; width:24px; border-radius:2px; box-shadow:0 0 0 1px rgba(255,255,255,.25); }
+  .tf { position:relative; line-height:0; border-radius:3px; } .tf.hot { outline:2px solid #ffa53a; }
+  .tf.hot::after { content:"⚠"; position:absolute; right:-5px; top:-6px; font-size:12px; line-height:1; }
+  .care { flex-basis:100%; font-size:12px; line-height:1.4; color:#ffcf99; }
+  .spk, .pane, .take { position:relative; isolation:isolate; }
+  .spk::before, .pane::before, .take::before, .take::after { content:""; position:absolute; inset:0; z-index:-1; border-radius:inherit; pointer-events:none;
+    background:var(--bgXx, none); opacity:var(--bgPow, .22); }
+  .spk.en::before { background:var(--bgEn, none); }
+  .pane::before, .take::before { background:var(--lowXx, none); } .pane.en::before, .take::after { background:var(--lowEn, none); }
+  .pane::before, .take::before, .take::after { opacity:min(1, calc(var(--bgPow, .24) * 1.25)); }
+  .take::before { right:50%; border-top-right-radius:0; border-bottom-right-radius:0; } .take::after { left:50%; border-top-left-radius:0; border-bottom-left-radius:0; }
+  .take .gloss .lit { color:#c9d4de; }
+  .take .cell, .spk .who, .spk .key { text-shadow:0 1px 3px #000; }
+  body.no-warn .care, body.no-warn .tf.hot::after { display:none; } body.no-warn .tf.hot { outline:0; }
+  .warnOff { font-size:11px; padding:1px 8px; } #tWarn[hidden] { display:none; }
+  #guide { width:min(920px, 94vw); padding:0; border:0; border-radius:10px; background:#33473f; color:#2b2620; box-shadow:0 20px 70px #000b; }
+  #guide::backdrop { background:#000b; }
+  .book { display:grid; grid-template-columns:2fr 3fr; padding:12px; } .leaf { padding:30px 32px; background:#f6efe0; min-height:380px; display:flex; flex-direction:column; }
+  .leaf.cover { justify-content:center; align-items:flex-start; gap:12px; border-right:1px solid #d3c6a9; box-shadow:inset -18px 0 24px -18px #0004; }
+  .leaf h2 { margin:0; font-size:34px; } .leaf h3 { margin:0 0 14px; font-size:20px; } .leaf p { margin:0; font-size:17px; } #gFlags .flags { margin:0; font-size:30px; }
+  #gList { margin:0; padding-left:22px; font-size:18px; line-height:1.5; flex:1; } #gList li { margin-bottom:14px; }
+  #guide button { padding:8px 14px; border-radius:6px; font-size:15px; cursor:pointer; background:#fffaf0; color:#2b2620; border:1px solid #a8987a; } .gnav { display:flex; gap:10px; align-items:center; } #gClose { margin-left:auto; }
+  @media (max-width:700px) { .book { grid-template-columns:1fr; } .leaf { min-height:0; padding:20px; } }
+  .credit { margin:-6px 0 10px; font-size:12px; color:var(--dim); } .credit a { color:inherit; }
+  .vtag { grid-column:1 / -1; font-size:12px; color:var(--ok); } .vtag.making { color:#ffc46b; } .vtag.fail { color:#ff8a80; }
+  .gloss { display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:8px; }
+  .w { display:flex; flex-direction:column; align-items:flex-start; }
+  .w .fw { font-size:18px; }
+  .w .tr { font-size:12px; color:#c9b6ff; font-style:italic; }
+  .w .lit { font-size:12px; color:var(--dim); }
+  .w .cp { font-size:0; }
+  .nat { margin-top:6px; color:var(--ok); }
+  body.no-gloss .gloss, body.no-tr .w .tr { display:none; }
+  textarea { width:100%; box-sizing:border-box; margin-top:12px; min-height:60px; border-radius:12px; border:1px solid var(--line);
+             background:var(--btn); color:inherit; padding:10px; font:16px/1.4 inherit; resize:vertical; }
+  details { margin-top:14px; color:var(--dim); font-size:13px; }
+  details li { margin:2px 0; }
+  kbd { font:12px ui-monospace, monospace; border:1px solid var(--line); border-radius:4px; padding:0 4px; color:var(--fg); }
+
+  @font-face { font-family:"Nunito Sans"; font-style:normal; font-weight:200 1000; font-display:swap; src:url(/fonts/nunito-sans-latin.woff2) format("woff2");
+    unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face { font-family:"Nunito Sans"; font-style:normal; font-weight:200 1000; font-display:swap; src:url(/fonts/nunito-sans-latin-ext.woff2) format("woff2");
+    unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+  @font-face { font-family:"Nunito Sans"; font-style:normal; font-weight:200 1000; font-display:swap; src:url(/fonts/nunito-sans-cyrillic.woff2) format("woff2");
+    unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+  @font-face { font-family:"Nunito Sans"; font-style:normal; font-weight:200 1000; font-display:swap; src:url(/fonts/nunito-sans-vietnamese.woff2) format("woff2");
+    unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; }
+  body { font-family:"Nunito Sans", "Avenir Next", Avenir, system-ui, sans-serif; font-size:16px; letter-spacing:.005em; }
+  button, select, textarea, input { font-family:inherit; }
+  /* layout: settings on the left, conversation fills the rest, player docked at the bottom */
+  .app { display:grid; grid-template-columns:300px minmax(0,1fr); gap:0; min-height:100vh; }
+  .side { position:sticky; top:0; height:100vh; overflow-y:auto; box-sizing:border-box; padding:16px 14px 110px;
+          border-right:1px solid var(--line); background:#10141a; }
+  .side h1 { font-size:20px; font-weight:800; letter-spacing:.01em; margin:0 0 6px; }
+  .side h1 small { display:block; margin-top:2px; }
+  .grp { margin-top:14px; }
+  .grp h2 { margin:0 0 6px; font-size:11px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:var(--dim); }
+  .grp .bar { margin-top:6px; }
+  .bar.col { flex-direction:column; align-items:stretch; }
+  .bar.col button { display:flex; justify-content:space-between; text-align:left; }
+  .fl { display:flex; flex-direction:column; gap:3px; margin-top:8px; font-size:13px; color:var(--dim); }
+  .fl select { font:inherit; font-size:14px; color:var(--fg); background:var(--btn); border:1px solid var(--line); border-radius:9px; padding:5px 8px; }
+  .eng { display:flex; align-items:center; gap:8px; margin-top:8px; }
+  .eng button { font:inherit; font-size:13px; color:inherit; background:var(--btn); border:1px solid var(--line); border-radius:9px; padding:4px 10px; cursor:pointer; }
+  .eng .wtxt { font-size:12px; }
+  .side details { margin-top:18px; }
+  .stage { max-width:none; margin:0; padding:16px 28px 50vh; min-width:0; }
+  .speakers { margin-top:0; }
+  .spk { padding:10px 16px; }
+  .spk .who { font-size:18px; font-weight:800; }
+  .loadbar { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 2px; font-size:12px; }
+  .eng-l { padding:2px 9px; border-radius:999px; border:1px solid var(--line); color:var(--dim); background:var(--panel); }
+  .eng-l.busy { color:#d9ffd9; border-color:var(--ok); background:#16261b; }
+  .eng-l.hot { color:#ffcbb8; border-color:#ff8a65; background:#2a1c18; }
+  .eng-l.idlewaste { color:#ffe7a3; border-color:#ffd166; background:#2a2414; }
+  .statusrow { display:flex; align-items:center; gap:10px; }
+  .statusrow button { font:inherit; font-size:13px; color:inherit; background:var(--btn); border:1px solid var(--line); border-radius:9px; padding:3px 10px; cursor:pointer; }
+  .typerow { display:flex; gap:10px; align-items:stretch; margin-top:10px; }
+  .typerow textarea { margin-top:0; min-height:48px; height:48px; flex:1; resize:none; font-size:16px; }
+  .typerow .bigbtn { width:auto; margin-top:0; min-height:48px; padding:0 18px; white-space:nowrap; font-size:16px; }
+  #log { gap:14px; }
+  .take { padding:14px 18px; }
+  .cell { font-size:19px; line-height:1.55; }
+  .row { gap:24px; }
+  .player { position:fixed; left:300px; right:0; bottom:0; z-index:15; margin:0; border-radius:0; border:0; border-top:1px solid var(--line);
+            background:#141a21; padding:8px 20px; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 16px; align-items:center; }
+  .player .now { grid-column:1 / span 2; font-size:13px; color:var(--dim); }
+  .player .pbar { margin-top:0; }
+  #follow { bottom:96px; }
+  body.in-split #follow { bottom:64px; }
+  #sideBtn { position:fixed; left:10px; top:10px; z-index:16; width:38px; height:38px; font-size:18px; cursor:pointer; color:var(--fg);
+             background:var(--btn); border:1px solid var(--line); border-radius:10px; }
+  .side h1 { margin-left:44px; }
+  body.no-side .app { grid-template-columns:0 minmax(0,1fr); }
+  body.no-side .side { visibility:hidden; padding:0; border:0; overflow:hidden; }
+  body.no-side .player { left:0; }
+  body.no-side .stage { padding-left:64px; }
+  @media (max-width: 900px) {
+    .app { grid-template-columns:1fr; }
+    .side { position:static; height:auto; border-right:0; border-bottom:1px solid var(--line); padding-bottom:16px; }
+    .player { left:0; grid-template-columns:1fr; }
+    .stage { padding:16px 16px 50vh; }
+  }
+</style>
+</head>
+<body>
+<button id="sideBtn" title="Show / hide the settings panel (Ctrl+.)">☰</button>
+<div class="app">
+<aside class="side">
+  <h1>Roset Pad <small id="dev">fully local</small></h1>
+  <p class="credit">Created by <a href="https://github.com/McGuffinworks" target="_blank" rel="noopener">McGuffin</a></p>
+  <section class="grp"><h2>Mode</h2>
+    <div class="bar col" id="modes">
+    <button data-mode="table">Across the table<span class="k">Ctrl+1</span></button>
+    <button data-mode="solo">Solo<span class="k">Ctrl+2</span></button>
+    <button data-mode="live">Live call<span class="k">Ctrl+3</span></button>
+    <button data-mode="text">Text only<span class="k">Ctrl+4</span></button>
+    <button data-mode="listen" title="Only listens to the conversation around you and shows the transcript + translation. Never speaks, saves nothing.">👂 Listen<span class="k">Ctrl+5</span></button>
+    </div></section>
+  <section class="grp"><h2>Language · quality · tone</h2>
+    <div class="bar col">
+    <label><span id="homeKey">I speak</span> <select id="homeLang"></select><span id="homeFlags"></span></label>
+    <label><span id="theirKey">They speak</span> <select id="theirLang"></select><span id="theirFlags"></span></label>
+    <label title="Who is talking: how to say the translation yourself, and what each word means. Who is listening: the same for the words they just heard.">Help with words for <select id="aid"></select></label>
+    </div>
+    <div class="bar">
+    <button data-q="fast">Fast</button>
+    <button data-q="smart">Smart</button>
+    </div>
+    <div class="bar">
+        <select id="tone">
+      <option value="neutral">Neutral</option><option value="polite">Polite (вы)</option><option value="casual">Casual (ты)</option>
+      <option value="aggressive">Aggressive</option><option value="mischievous">Mischievous</option><option value="flirty">Flirty</option><option value="frank">Frank</option>
+    </select>
+    </div></section>
+  <section class="grp"><h2>Voices</h2>
+    <label class="fl"><span id="xxVoiceLabel">Other language</span><select id="voice" title="Russian / Vietnamese voice"></select><button type="button" class="prev" id="hearXx">▶ Hear</button></label>
+    <label class="fl"><span id="homeVoiceLabel">English</span><select id="voiceEn"></select><button type="button" class="prev" id="hearEn">▶ Hear</button></label>
+    <div id="spkVoices"></div>
+    <div class="voicehelp" id="voiceHelp"></div></section>
+  <section class="grp"><h2>Backgrounds</h2>
+    <label class="fl"><span id="bgEnName"></span><select id="bgEn" title="Top box"></select><select id="lowEn" title="Lower boxes and split view"></select></label>
+    <label class="fl"><span id="bgXxName"></span><select id="bgXx" title="Top box"></select><select id="lowXx" title="Lower boxes and split view"></select></label>
+    <label class="fl"><span>Strength</span><input type="range" id="bgPow" min="0" max="60"></label></section>
+  <section class="grp"><h2>View</h2>
+    <div class="bar">
+    <button id="tGloss">Word by word</button>
+    <button id="tTr">Pronunciation</button>
+    <button id="tLatch" title="A quick tap of Shift (or Enter) starts recording hands-free; tap again to stop. Holding still works.">🔒 Tap to latch</button>
+    <button id="tAhead" title="Hear, translate and voice finished stretches while the person is still talking (after 12 s of speech and a short pause). Uses more CPU; needs Who's talking.">⚡ Work ahead</button>
+    <button id="tDiar" title="Detect each speaker (Speaker 1, Speaker 2...) with their own voice. Off saves CPU and time.">👥 Who's talking</button>
+    <button id="tSayAlso" title="After the translation, also speak the original line in its own voice. Each line still has its own play button.">▶ Also the original</button>
+    <button id="tTravel" title="Show every country where each language is official or widely used">✈ Travel flags</button>
+    <button id="tGuide" title="What to say, and what not to say, for each language">📖 Local guide</button>
+    <button id="tWarn" title="Show or hide the contested-language warnings.">⚠ Warnings</button>
+    <button id="tSwap" title="Who sits where across the table: swaps the halves and the Shift keys together">⇄ Swap sides</button>
+    </div></section>
+  <section class="grp"><h2>Engine</h2>
+    <label class="fl"><span>Wait before speaking</span>
+      <select id="delay" title="Seconds after you let go of the key before the translation is spoken">
+        <option value="0">No wait</option><option value="1">1 s</option><option value="2">2 s</option><option value="3">3 s</option><option value="4">4 s</option><option value="5">5 s</option>
+      </select></label>
+    <label class="fl" id="ruHearRow"><span>Russian hearing</span>
+      <select id="ruHear" title="Whisper uses the NPU. GigaAM is the Russian model on the CPU. It loads only while this is selected.">
+        <option value="whisper">Whisper · NPU</option>
+        <option value="giga">GigaAM · CPU</option>
+      </select></label>
+    <label class="fl"><span>Speed</span>
+        <select id="perf" title="How many CPU cores the voices may use. Fast runs hot (pauses at 95 °C).">
+      <option value="efficient">Efficient (cool)</option><option value="medium">Medium (fast start, then cool)</option><option value="fast">Fast (all cores)</option>
+    </select></label>
+    <div class="eng"><button id="preload" title="Load speech-to-text on the NPU now, so the first take is instant">Preload Whisper</button>
+      <span class="wdot" id="wdot"></span><span class="wtxt" id="wtxt">Whisper: …</span></div>
+    <div class="eng"><button id="preloadX" title="Load the XTTS voices now (about 10-60 s); they stay loaded">Preload XTTS</button>
+      <span class="wdot" id="xdot"></span><span class="wtxt" id="xtxt">XTTS: …</span></div>
+    <div class="eng"><button id="unload" title="Unload Whisper, XTTS, and voice models from RAM right now">Unload RAM</button></div>
+  </section>
+  <details>
+    <summary>❓ Keys</summary>
+    <ul>
+      <li><kbd>Ctrl+1</kbd> across the table: turn the laptop sideways between you; each person reads the half on their side and holds the Shift key on their side (English = left by default; ⇄ Swap sides flips halves and keys). Release = translate + speak. The half being recorded glows red with LIVE.</li>
+      <li><kbd>Ctrl+2</kbd> solo: <kbd>Tab</kbd> flips whose turn; hold <kbd>Right Shift</kbd> to record that turn.</li>
+      <li><kbd>Ctrl+3</kbd> live call: hands-free, a pause sends the turn; then it listens for the reply in the other language.</li>
+      <li><kbd>Ctrl+4</kbd> text only: no sound.</li>
+      <li><kbd>Ctrl+5</kbd> 👂 listen: listens to the conversation around you (in the chosen language) and shows it with speakers and English; never speaks, saves no recordings.</li>
+      <li><kbd>Ctrl+S</kbd> split view on/off (<kbd>Esc</kbd> also leaves).</li>
+      <li>Both Shifts at once = cancelled, nothing happens.</li>
+      <li><kbd>Caps Lock</kbd> (Bloq Mayús): start / stop hands-free recording while this window is in front. Switching away leaves the recording running. Keys do nothing here while another window is in front. 🔒 Tap to latch: a quick tap of Shift does the same; <kbd>Enter</kbd> (empty text box) too. Holding still works.</li>
+      <li>Typing: <kbd>Enter</kbd> translates (direction is guessed from the letters), <kbd>Shift+Enter</kbd> new line.</li>
+      <li>Arrow keys move between the buttons; <kbd>Esc</kbd> leaves the text box. <kbd>Space</kbd> pauses / resumes the voice.</li>
+      <li>Player: ⏮ restarts if more than 3 s in, else plays the previous line; ⏭ skips. The bar at the top shows lines waiting (orange at 3+). Voices wait while someone is recording. Save MP3 saves the current or last line.</li>
+    </ul>
+  </details>
+</aside>
+<main class="stage">
+  <div class="backlog" id="backlog" hidden><b id="blN">0</b> waiting to be spoken
+    <button id="blSkip">Skip</button><button id="blClear">Clear backlog</button></div>
+  <div class="speakers">
+    <div class="spk en" id="spkEn"><span class="state" id="stEn"></span><div class="who">English</div><div class="key" id="keyEn">hold Left Shift</div><div class="travel" id="travelEn" hidden></div></div>
+    <div class="spk xx" id="spkXx"><span class="state" id="stXx"></span><div class="who" id="xxName">Русский</div><div class="key" id="keyXx">hold Right Shift</div><div class="travel" id="travelXx" hidden></div></div>
+  </div>
+  <div class="loadbar" id="loadbar" title="Who is working right now. Grey = idle. Rule: no engine idles while work waits.">
+    <span class="eng-l" id="lCpu">CPU –</span><span class="eng-l" id="lNpu">NPU Whisper –</span>
+    <span class="eng-l" id="lGpu">GPU Gemma –</span><span class="eng-l" id="lVoice">Voices –</span><span class="eng-l" id="lTemp">–</span>
+    <span class="eng-l" id="lWait">waiting –</span></div>
+  <div class="statusrow"><div id="status">Ready.</div>
+    <button id="retry" hidden title="Your recording was kept; try hearing it again">↻ Retry last take</button></div>
+  <div id="live" hidden><div class="src" id="liveSrc"></div><div class="dst" id="liveDst"></div></div>
+  <div class="typerow">
+    <textarea id="text" rows="1" placeholder="Type a line and press Enter (English or the other language)…"></textarea>
+    <button id="splitBtn" class="bigbtn" title="Full-screen two-sided conversation (Ctrl+S; Esc to leave)">⇆ Split view <span class="k">Ctrl+S</span></button>
+  </div>
+  <div id="log"></div>
+</main>
+</div>
+  <div class="player" id="playerBox">
+    <div class="now" id="nowText">Nothing playing.</div>
+    <div class="pbar">
+      <button id="pPrev" title="Previous (restarts if more than 3 s in)">⏮</button>
+      <button id="pBack" title="Back 5 s">−5s</button>
+      <button id="pPlay" title="Play / pause (Space)">▶</button>
+      <button id="pFwd" title="Forward 5 s">+5s</button>
+      <button id="pNext" title="Next / skip">⏭</button>
+      <input type="range" id="pPos" min="0" max="1000" value="0" aria-label="Position">
+      <span class="ptime" id="pTime">0:00</span>
+    </div>
+    <div class="pbar">
+      <span class="label">Speed</span><select id="pRate"><option>0.75</option><option>0.9</option><option selected>1</option><option>1.15</option><option>1.3</option><option>1.5</option></select>
+      <span class="label">Volume</span><input type="range" id="pVol" min="0" max="100" value="100" aria-label="Volume">
+      <button id="pSave">Save MP3</button>
+    </div>
+    <audio id="audio" preload="auto"></audio>
+  </div>
+  <dialog id="guide"><div class="book"><div class="leaf cover"><div id="gFlags"></div><h2 id="gLang"></h2><p>What to say, and what to be careful with</p></div>
+    <div class="leaf"><h3 id="gHead"></h3><ol id="gList"></ol><div class="gnav"><button id="gPrev" aria-label="Previous language">←</button><span id="gPage"></span><button id="gNext" aria-label="Next language">→</button><button id="gClose">Close</button></div></div></div></dialog>
+  <div id="split" hidden>
+    <div class="pane xx" id="paneXxBox"><div class="pane-head"><span id="paneXxHead">Русский</span><span class="onair">● LIVE</span></div><div class="pane-body" id="paneXx"></div></div>
+    <div class="pane en" id="paneEnBox"><div class="pane-head"><span>English</span><span class="onair">● LIVE</span></div><div class="pane-body" id="paneEn"></div></div>
+    <div class="split-bar">
+      <button id="sPrev" title="Previous bubble (↑)">⏮</button><button id="sBack" title="Back 5 s">−5s</button>
+      <button id="splitPlay" title="Play / pause (Space)">⏯</button><button id="sFwd" title="Forward 5 s">+5s</button>
+      <button id="sNext" title="Next bubble (↓)">⏭</button>
+      <input type="range" id="sPos" min="0" max="1000" value="0" aria-label="Position">
+      <span class="ptime" id="sTime">0:00</span>
+      <span id="splitStatus"></span><span class="wtxt" id="splitW"></span>
+      <button id="swapBtn" title="Swap sides: who sits on the left (Left Shift) and who on the right (Right Shift)">⇄ Swap sides</button>
+      <button id="splitExit">Esc · leave</button></div>
+  </div>
+  <button id="follow" title="Follow the line being spoken (press to jump back to it; scrolling yourself lets go)">📍 Follow</button>
+<script>
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("tpad." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("tpad." + k, JSON.stringify(v)); } catch {} },
+};
+const S = {
+  mode: store.get("mode", "table"), aid: store.get("aid2", "talk"), travel: store.get("travel", false), warn: store.get("warn", true), bg: store.get("bg", {}), low: store.get("low", {}), bgPow: store.get("bgPow", 24), lang: store.get("lang", "ru"), home: store.get("home", "en"), quality: store.get("quality", "fast"),
+  tone: store.get("tone", "neutral"), gloss: store.get("gloss", true), tr: store.get("tr", true),
+  voice: store.get("voice", {}), turn: "en", latch: store.get("latch", true), ahead: store.get("ahead", true), swap: store.get("swap", false), spk: store.get("spk", {}), diar: store.get("diar", true), sayAlso: store.get("sayAlso", store.get("sayVi", false)), hearRu: store.get("hearRu", "whisper"), hearEuro: store.get("hearEuro", "whisper"),
+};
+const NAMES = { en: "English", ru: "Русский", vi: "Tiếng Việt", it: "Italiano", fr: "Français", es: "Español", ca: "Català", de: "Deutsch", nl: "Nederlands", sv: "Svenska", no: "Norsk", da: "Dansk", hy: "Հայերեն", uk: "Українська" };
+// Flags: one SVG each, as an image address, so the same ones can also be used as backgrounds (FLAGS.ru[0].src).
+const FLAGS = (() => {
+  const svg = (w, h, body) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">${body}</svg>`);
+  const box = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
+  const rows = (...c) => svg(60, 40, c.map((k, i) => box(0, i * 40 / c.length, 60, 40 / c.length + .1, k)).join(""));
+  const cols = (...c) => svg(60, 40, c.map((k, i) => box(i * 60 / c.length, 0, 60 / c.length + .1, 40, k)).join(""));
+  const nordic = (bg, out, inn) => svg(60, 40, box(-900, -900, 1860, 1840, bg) + box(16, -900, 10, 1840, out) + box(-900, 15, 1860, 10, out) + (inn ? box(18.5, -900, 5, 1840, inn) + box(-900, 17.5, 1860, 5, inn) : ""));
+  const star = (x, y, r, c) => `<polygon fill="${c}" points="${[...Array(10)].map((_, i) => { const a = Math.PI * (i / 5 - .5), q = i % 2 ? r * .382 : r; return (x + q * Math.cos(a)).toFixed(2) + "," + (y + q * Math.sin(a)).toFixed(2); }).join(" ")}"/>`;
+  let us = box(-900, -900, 1876, 1840, "#fff");
+  for (let i = -40; i < 54; i += 2) us += box(-900, i * 40 / 13, 1876, 40 / 13, "#b22234");
+  us += box(0, 0, 30.4, 280 / 13, "#3c3b6e");
+  for (let y = 0; y < 9; y++) for (let x = y % 2; x < 11; x += 2) us += star((x + 1) * 30.4 / 12, (y + 1) * 280 / 130, 1.25, "#fff");
+  const uk = `<clipPath id="a"><path d="M30,15h1800v900zv900h-1800zh-1800v-900zv-900h1800z"/></clipPath>` + box(-900, -900, 1860, 1830, "#012169") +
+    `<path d="M-1770,-885L1830,915M1830,-885L-1770,915" stroke="#fff" stroke-width="6"/><path d="M-1770,-885L1830,915M1830,-885L-1770,915" clip-path="url(#a)" stroke="#c8102e" stroke-width="4"/>` +
+    `<path d="M30,-900v1830M-900,15h1860" stroke="#fff" stroke-width="10"/><path d="M30,-900v1830M-900,15h1860" stroke="#c8102e" stroke-width="6"/>`;
+  const f = (name, src) => ({ name, src });
+  const eu = f("European Union", svg(60, 40, box(-900, -900, 1860, 1840, "#039") + [...Array(12)].map((_, i) => star(30 + 13.33 * Math.sin(i * Math.PI / 6), 20 - 13.33 * Math.cos(i * Math.PI / 6), 2.22, "#fc0")).join("")));
+  return {
+    en: [f("St George's Cross", svg(60, 36, box(-900, -900, 1860, 1836, "#fff") + box(26.4, -900, 7.2, 1836, "#ce1124") + box(-900, 14.4, 1860, 7.2, "#ce1124"))), f("United States", svg(76, 40, us)), f("Union Jack", svg(60, 30, uk)), eu],
+    ru: [f("Russian Empire", rows("#000", "#ffd200", "#fff")), f("Russian Federation", rows("#fff", "#0039a6", "#d52b1e"))],
+    vi: [f("Vietnam", svg(60, 40, box(-900, -900, 1860, 1840, "#da251d") + star(30, 20.5, 12, "#ff0")))],
+    it: [f("Italy", cols("#009246", "#fff", "#ce2b37"))], fr: [f("France", cols("#0055a4", "#fff", "#ef4135")), eu],
+    es: [f("Spain", rows("#aa151b", "#f1bf00", "#f1bf00", "#aa151b"))],
+    ca: [f("Catalonia", rows("#fcdd09", "#da121a", "#fcdd09", "#da121a", "#fcdd09", "#da121a", "#fcdd09", "#da121a", "#fcdd09"))],
+    de: [f("Germany", rows("#000", "#d00", "#ffce00")), eu], nl: [f("Netherlands", rows("#ae1c28", "#fff", "#21468b"))],
+    sv: [f("Sweden", nordic("#006aa7", "#fecc00"))], no: [f("Norway", nordic("#ba0c2f", "#fff", "#00205b"))],
+    da: [f("Denmark", nordic("#c8102e", "#fff"))], uk: [f("Ukraine", rows("#0057b7", "#ffd700"))], hy: [f("Armenia", rows("#d90012", "#0033a0", "#f2a800"))],
+  };
+})();
+// Travel flags: where each language is official or widely used (flag-icons, MIT, in flags/). Codes are country codes.
+const TRAVEL = {
+  en: "gb-sct gb-wls ie ca au nz za ng gh ke ug tz zm zw bw na mw rw sl lr gm ss sg ph in pk mt jm tt bb bs bz gy ag dm gd kn lc vc fj pg sb vu ws to ki tv nr pw fm mh mu sc cm ls sz",
+  es: "mx gt hn sv ni cr pa cu do pr co ve ec pe bo cl ar uy py gq",
+  fr: "be ch lu mc ca quebec sn ci ml bf ne cd cg cm ga bj tg gn td cf dj km mg ht bi rw sc vu ma tn dz lb",
+  de: "at ch li lu be", it: "ch sm va", nl: "be sr aw cw sx", ca: "ad", sv: "fi ax", da: "fo gl", no: "",
+  ru: "ua by kz kg tj uz md am", vi: "", hy: "", uk: "",
+};
+const OWN_FLAGS = (() => {
+  const svg = (b) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 45">${b}</svg>`);
+  const lily = [[12, 13], [48, 13], [12, 38], [48, 38]].map(([x, y]) => `<text x="${x}" y="${y + 1}" font-size="15" text-anchor="middle" fill="#fff">⚜</text>`).join("");
+  return {
+    quebec: ["Quebec", svg(`<rect width="60" height="45" fill="#003da5"/><path d="M30 0v45M0 22.5h60" stroke="#fff" stroke-width="9"/>${lily}`)],
+  };
+})();
+// Where speaking the language is politically contested. Codes also in TRAVEL get a ⚠ on their flag; the rest are named.
+const CONTESTED = { ru: "ua md ge ee lv lt", uk: "ru", hy: "az tr", fr: "ml bf ne dz be", nl: "be", ca: "es", es: "es-ct", en: "quebec", da: "gl" };
+const placeName = new Intl.DisplayNames(["en"], { type: "region" });
+function travelFlags(l) {
+  const codes = (TRAVEL[l] || "").split(" ").filter(Boolean);
+  const hot = (CONTESTED[l] || "").split(" ").filter(Boolean);
+  const nameOf = (c) => (OWN_FLAGS[c] || [])[0] || { "gb-sct": "Scotland", "gb-wls": "Wales", "es-ct": "Catalonia" }[c] || placeName.of(c.toUpperCase());
+  const imgs = codes.map((c) => {
+    const src = (OWN_FLAGS[c] || [])[1] || `/flags/${c}.svg`, bad = hot.includes(c);
+    const t = nameOf(c) + (bad ? ": politically contested language here." : "");
+    return `<span class="tf${bad ? " hot" : ""}"><img src="${src}" alt="${t}" title="${t}"></span>`;
+  }).join("") || `<small>No other countries for ${NAMES[l]}.</small>`;
+  return imgs + (hot.length ? `<div class="care">⚠ Politically contested language in: ${hot.map(nameOf).join(", ")}. Check local advice before you travel. <button class="warnOff">Dismiss</button></div>` : "");
+}
+function renderTravel() {
+  $("tTravel").classList.toggle("on", S.travel);
+  $("tWarn").classList.toggle("on", S.warn); $("tWarn").hidden = !S.travel; document.body.classList.toggle("no-warn", !S.warn);
+  for (const [id, l] of [["travelEn", home()], ["travelXx", S.lang]]) {
+    const want = S.travel ? l : "";
+    if ($(id).dataset.lang === want) continue;          // render() runs often: only redraw when something changed
+    $(id).dataset.lang = want; $(id).hidden = !want; $(id).innerHTML = want ? travelFlags(l) : "";
+  }
+}
+const flags = (l) => `<span class="flags">${(FLAGS[l] || []).map((f) => `<img src="${f.src}" alt="" title="${f.name}">`).join("")}</span>`;
+// Backgrounds: one per language, so it follows the language to whichever side it is on.
+// S.bg[lang] = flag number, "photo" (kept in this browser as tpad.photo.<lang>) or "none".
+const bgPhoto = (l) => store.get("photo." + l, "");
+// Lower boxes: a photo of a place or a flower (pics/, sources in pics/credits.json), or the same flag as above.
+const NATION = {
+  en: ["Big Ben", "Rose", "#1f2d5c"], ru: ["Saint Basil's Cathedral", "Chamomile", "#8c1c1c"], vi: ["Hạ Long Bay", "Lotus", "#a3231b"],
+  it: ["Colosseum", "White lily", "#1d6b45"], fr: ["Eiffel Tower", "Iris", "#1f3f86"], es: ["Alhambra", "Carnation", "#9a1b1e"],
+  ca: ["Sagrada Família", "Broom", "#b98a12"], de: ["Neuschwanstein Castle", "Cornflower", "#3a3a3a"], nl: ["Kinderdijk windmills", "Tulip", "#c85a10"],
+  sv: ["The ship Vasa", "Bluebell", "#14568a"], no: ["Geirangerfjord", "Saxifrage", "#8f1830"], da: ["Kronborg Castle", "Marguerite", "#a3182e"],
+  hy: ["Khor Virap and Ararat", "Forget-me-not", "#b3661a"], uk: ["Kyiv Pechersk Lavra", "Sunflower", "#1b5aa0"],
+};
+const lowChoice = (l) => (S.low || {})[l] || "place";
+function lowImage(l) {
+  const c = lowChoice(l);
+  if (c === "flag") return bgImage(l);
+  if (c === "none") return "none";
+  if (c === "colour") return `linear-gradient(${NATION[l][2]}, ${NATION[l][2]})`;
+  return `url("/pics/${l}-${c}.jpg") center / cover no-repeat`;
+}
+function bgChoice(l) { const b = (S.bg || {})[l]; return b === undefined ? (l === "ru" ? 1 : 0) : b; }
+function bgImage(l) {
+  const b = bgChoice(l), src = b === "none" ? "" : b === "photo" ? bgPhoto(l) : ((FLAGS[l] || [])[b] || {}).src;
+  if (!src) return "none";
+  if (b === "photo") return `url("${src}") center / cover no-repeat`;
+  // Plain stripes fill the box. Crosses, stars and cantons keep their shape and the field carries on to the edges.
+  const name = FLAGS[l][b].name, shaped = /European|Vietnam|Sweden|Norway|Denmark|George|Union Jack|United States/.test(name);
+  const left = name === "United States" ? "xMinYMin" : /Sweden|Norway|Denmark/.test(name) ? "xMinYMid" : "xMidYMid";
+  const fit = src.replace("viewBox", `preserveAspectRatio%3D%22${shaped ? left + "%20meet" : "none"}%22%20viewBox`);
+  return `url("${fit}") center / 100% 100% no-repeat`;
+}
+function renderBg() {
+  const put = (el, name, l) => { const v = bgImage(l); if (el.style.getPropertyValue(name) !== v) el.style.setProperty(name, v); };
+  put(document.body, "--bgEn", home()); put(document.body, "--bgXx", S.lang);
+  const low = (el, name, l) => { const v = lowImage(l); if (el.style.getPropertyValue(name) !== v) el.style.setProperty(name, v); };
+  low(document.body, "--lowEn", home()); low(document.body, "--lowXx", S.lang);
+  document.querySelectorAll(".take[data-xx]").forEach((t) => { low(t, "--lowXx", t.dataset.xx); low(t, "--lowEn", t.dataset.en); });
+  document.body.style.setProperty("--bgPow", S.bgPow / 100);
+  $("bgPow").value = S.bgPow;
+  for (const [id, l] of [["bgEn", home()], ["bgXx", S.lang]]) {
+    $(id + "Name").textContent = NAMES[l];
+    $(id).innerHTML = (FLAGS[l] || []).map((f, i) => `<option value="${i}">${f.name}</option>`).join("") +
+      (bgPhoto(l) ? '<option value="photo">My picture</option>' : "") + '<option value="pick">Choose a picture…</option><option value="none">None</option>';
+    $(id).value = String(bgChoice(l));
+    const L = $(id.replace("bg", "low"));
+    L.innerHTML = `<option value="place">${NATION[l][0]}</option><option value="flower">${NATION[l][1]}</option><option value="colour">National colour</option><option value="flag">Same as the top box</option><option value="none">None</option>`;
+    L.value = lowChoice(l);
+  }
+}
+function setBg(l, v) { S.bg = { ...S.bg, [l]: v }; store.set("bg", S.bg); renderBg(); }
+function pickPhoto(l) {
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+  inp.onchange = async () => {
+    try {
+      const img = await createImageBitmap(inp.files[0]), k = Math.min(1, 1400 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas"); c.width = img.width * k; c.height = img.height * k;
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      localStorage.setItem("tpad.photo." + l, JSON.stringify(c.toDataURL("image/jpeg", .8)));      // throws when the browser is full
+      setBg(l, "photo"); status(`${NAMES[l]}: your picture is the background.`);
+    } catch (e) { status("That picture could not be used: " + e.message, true); }
+  };
+  inp.click();
+}
+// The local guide, per language. Edit freely.
+const GUIDE = {
+  en: { ok: ["England, Britain and the United Kingdom are three different things. Ask people what they call themselves.", "In Ireland, say “Britain and Ireland”, not “the British Isles”.", "In Quebec, open with “Bonjour”, even if you continue in English."] },
+  ru: { ok: ["Do not open with the war. People may have family on both sides, or legal reasons to stay silent.", "In Ukraine, Georgia and the Baltic states, ask first whether Russian is all right.", "Use «вы» with strangers and older people."] },
+  uk: { ok: ["Say “Ukraine”, not “the Ukraine”, and “Kyiv”, not “Kiev”.", "Ukrainian is its own language, not a dialect of Russian.", "Do not ask about the front or lost relatives unless they bring it up."] },
+  hy: { ok: ["The Armenian Genocide is a family memory here. In Türkiye, using that term can bring legal trouble.", "More than 100,000 people fled Nagorno-Karabakh in 2023. Let them raise it.", "If you are offered coffee, it is Armenian coffee."] },
+  vi: { ok: ["The yellow flag with three red stripes is loved by many Vietnamese abroad and rejected in Vietnam. Know your room.", "People ask your age to choose the right word for “you”. It is polite.", "Families remember 1975 very differently. Listen first."] },
+  it: { ok: ["Sicilian and Neapolitan are not bad Italian. Treat them as languages.", "Do not joke about the Mafia. People lost relatives to it.", "Say “buongiorno” when you walk into a shop."] },
+  fr: { ok: ["Say “bonjour” before anything else. Every time.", "Mali, Burkina Faso and Niger have dropped French as their official language. Do not assume people want to use it.", "In Flanders, try Dutch or English before French."] },
+  es: { ok: ["In Catalonia, call Spanish “castellano”.", "“Coger” means “to take” in Spain and something very rude in much of Latin America.", "In Argentina the Falklands are Las Malvinas, and it is a painful subject."] },
+  ca: { ok: ["Catalan is a language, not a dialect of Spanish.", "Independence divides families. Listen before you give your view.", "“Bon dia” opens doors."] },
+  de: { ok: ["Nazi symbols and salutes are crimes in Germany and Austria, even as a joke.", "Austrians and the Swiss are not Germans.", "Use “Sie” until someone offers you “du”."] },
+  nl: { ok: ["The country is the Netherlands. Holland is two of its provinces.", "In Brussels, try French or English first. In Flanders, Dutch.", "Zwarte Piet divides people. Ask, do not joke."] },
+  sv: { ok: ["Say Sámi. Many find “Lapp” insulting.", "Swedish is official in Finland, but not everyone wants to speak it.", "Take your shoes off indoors."] },
+  no: { ok: ["Say Sámi. Many find “Lapp” insulting.", "Norwegian has two written forms. Do not call one of them the real one.", "Whaling is a sore point. Ask, do not accuse."] },
+  da: { ok: ["Say Greenlanders or Inuit, not “Eskimo”.", "Greenland's past under Danish rule is a painful subject.", "The Faroe Islands have their own language."] },
+};
+const LANG_CODES = ["en", "ru", "vi", "it", "fr", "es", "ca", "de", "nl", "sv", "no", "da", "hy", "uk"];
+let VOICES = {};
+
+function status(msg, err) { $("status").textContent = msg; $("status").className = err ? "err" : ""; }
+
+// ---------- settings UI ----------
+// Voices grouped by model, best presumed quality first.
+const SILERO = ["xenia", "baya", "kseniya", "aidar", "eugene"];
+const VI_NEW = ["ngoclan", "minhanh", "quanghuy", "thuha", "yennhi"];
+const OLD_VI = new Set([...VI_NEW, "25hours_single", "vais1000"]);
+const VOICE_GROUPS = [
+  ["vieneu", "BEST · VieNeu · natural Vietnamese"],
+  ["kokoro", "BEST · Kokoro · same model as the speech pad"],
+  ["xtts", "High · XTTS · natural, slower. Catalan uses the Spanish voice"],
+  ["silero", "High · Silero · natural Russian, fast"],
+  ["vinew", "Medium · newer Vietnamese · clearer, trained on made-up speech"],
+  ["piper", "Lower · Piper · fast, thinner"],
+];
+let VIENEU_ALL = new Set();
+let VIENEU_F = new Set();
+function engineOf(v) {
+  if (VIENEU_ALL.has(v) || ((VOICES.vi || []).includes(v) && !OLD_VI.has(v))) return "vieneu";
+  if (/-(en|ru|it|fr|es|ca|de|nl)$/.test(v)) return "xtts";
+  if (/^[abefhipjz][fm]_/.test(v)) return "kokoro";
+  if (SILERO.includes(v)) return "silero";
+  if (VI_NEW.includes(v)) return "vinew";
+  return "piper";
+}
+function grouped(list) {
+  const groups = {};
+  for (const v of list) (groups[engineOf(v)] ||= []).push(v);
+  return VOICE_GROUPS.filter(([k]) => groups[k]).map(([k, label]) =>
+    `<optgroup label="${label}">${groups[k].map((v) => `<option value="${v}">${v}</option>`).join("")}</optgroup>`).join("");
+}
+function render() {
+  document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("on", b.dataset.mode === S.mode));
+  document.querySelectorAll("[data-lang]").forEach((b) => b.classList.toggle("on", b.dataset.lang === S.lang));
+  document.querySelectorAll("[data-q]").forEach((b) => b.classList.toggle("on", b.dataset.q === S.quality));
+  $("tGloss").classList.toggle("on", S.gloss); $("tTr").classList.toggle("on", S.tr); $("tDiar").classList.toggle("on", S.diar); $("tLatch").classList.toggle("on", S.latch); $("tAhead").classList.toggle("on", S.ahead && S.diar); $("tSayAlso").classList.toggle("on", S.sayAlso);
+  const ruOn = S.lang === "ru" || home() === "ru";
+  $("ruHearRow").hidden = !ruOn;
+  $("ruHear").value = S.hearRu || "whisper";
+  const HELP = {
+    en: "Kokoro, the same model as the speech pad. Pick a voice for Speaker 1, 2, and 3. Press Hear. The first person is Speaker 1. The next new person is Speaker 2.",
+    ru: "Best voice here is XTTS, slower. Silero is the faster, thinner one. Hearing is Whisper on the NPU, or GigaAM on the CPU (Engine → Russian hearing).",
+    vi: "BEST is VieNeu. Piper is faster and thinner. Hearing uses PhoWhisper on the CPU when Vietnamese is selected.",
+    it: "Kokoro first (if_sara, im_nicola). XTTS is the slower natural group under it.",
+    fr: "Kokoro first (ff_siwis, one French voice). XTTS is the slower group under it.",
+    es: "Kokoro first (ef_dora, em_alex). XTTS is the slower group under it.",
+    ca: "There is no Catalan voice. Catalan is spoken with the Spanish XTTS voice. Hearing uses Whisper.",
+    de: "XTTS is the best voice on this machine for German. Hearing uses Whisper, with the language locked.",
+    nl: "XTTS is the best voice on this machine for Dutch. Hearing uses Whisper, with the language locked.",
+    sv: "Piper only. Lisa and nst. There is no XTTS Swedish voice. Hearing uses Whisper, with the language locked.",
+    no: "Piper only. One Norwegian voice, norsk. Hearing uses Whisper, with the language locked.",
+    uk: "Piper. tetiana is a woman, mykyta and oleksa are men. Hearing uses Whisper, with the language locked.",
+    hy: "Piper only. One Armenian voice, gor. Hearing uses a Whisper trained on Armenian, on the CPU. Translation uses NLLB.",
+    da: "Piper only. One Danish voice, dansk. Hearing uses Whisper, with the language locked.",
+  };
+  $("voiceHelp").innerHTML = [S.lang, home()].filter((v, i, a) => a.indexOf(v) === i).map((code) =>
+    `<details><summary>${NAMES[code] || code}</summary><p>${HELP[code] || ""}</p></details>`).join("");
+  document.body.classList.toggle("no-gloss", !S.gloss); document.body.classList.toggle("no-tr", !S.tr);
+  $("tone").value = S.tone;
+  $("xxName").innerHTML = NAMES[S.lang] + flags(S.lang);
+  $("homeFlags").innerHTML = flags(home()); $("theirFlags").innerHTML = flags(S.lang);
+  document.querySelector("#spkEn .who").innerHTML = NAMES[home()] + flags(home());
+  document.querySelector("#paneEnBox .pane-head span").innerHTML = NAMES[home()] + flags(home());
+  $("homeVoiceLabel").textContent = NAMES[home()];
+  if ($("xxVoiceLabel")) $("xxVoiceLabel").textContent = NAMES[S.lang];
+  const vs = VOICES[S.lang] || [];
+  $("voice").innerHTML = grouped(vs);
+  if (vs.length) $("voice").value = vs.includes(S.voice[S.lang]) ? S.voice[S.lang] : vs[0];
+  const ve = VOICES[home()] || [];
+  $("voiceEn").innerHTML = grouped(ve);
+  if (ve.length) $("voiceEn").value = ve.includes(S.voice[home()]) ? S.voice[home()] : ve[0];
+  const solo = S.mode === "solo";
+  $("keyEn").textContent = S.mode === "table" ? "hold Left Shift" : solo ? "Tab, then hold Right Shift" : S.mode === "live" ? "just talk" : "hold Right Shift";
+  $("keyXx").textContent = S.mode === "table" ? "hold Right Shift" : solo ? "Tab, then hold Right Shift" : S.mode === "live" ? "just talk" : "hold Right Shift";
+  $("spkEn").classList.toggle("turn", S.mode === "table" || S.turn === "en");
+  $("spkXx").classList.toggle("turn", S.mode === "table" || S.turn === "xx");
+  $("stEn").textContent = S.mode !== "table" && S.turn === "en" ? "YOUR TURN" : "";
+  $("stXx").textContent = S.mode !== "table" && S.turn === "xx" ? "THEIR TURN" : "";
+  $("split").classList.toggle("swap", S.swap); document.querySelector(".speakers").classList.toggle("swap", S.swap);
+  $("tSwap").classList.toggle("on", S.swap);
+  if (S.mode === "table") {
+    $("keyEn").textContent = S.swap ? "hold Right Shift" : "hold Left Shift";
+    $("keyXx").textContent = S.swap ? "hold Left Shift" : "hold Right Shift";
+  }
+  const table = S.mode === "table";
+  $("homeKey").textContent = table ? (S.swap ? "Right Shift" : "Left Shift") : "I speak";
+  $("theirKey").textContent = table ? (S.swap ? "Left Shift" : "Right Shift") : "They speak";
+  $("homeLang").value = home(); $("theirLang").value = S.lang;
+  $("aid").innerHTML = `<option value="talk">Who is talking</option><option value="listen">Who is listening</option><option value="both">Both</option>`;
+  $("aid").value = S.aid;
+  store.set("aid2", S.aid); store.set("travel", S.travel); renderTravel(); renderBg();
+  for (const k of ["mode", "lang", "home", "quality", "tone", "gloss", "tr", "voice", "diar", "swap", "ahead", "latch", "sayAlso", "hearRu", "hearEuro"]) store.set(k, S[k]);
+  if (typeof renderSpk === "function") renderSpk();
+}
+document.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => setMode(b.dataset.mode));
+async function loadVieNeu() {
+  if (VIENEU_ALL.size) return;
+  status("Loading the best Vietnamese voices. Wait for this line to change.");
+  try {
+    const r = await fetch("/api/vieneu/load");
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "load failed");
+    VIENEU_ALL = new Set(d.voices.map((v) => v.id));
+    VIENEU_F = new Set(d.voices.filter((v) => v.female).map((v) => v.id));
+    VOICES = await (await fetch("/api/voices")).json();
+    render();
+    status("Best Vietnamese voices are ready. Open the voice menu. They are the VieNeu group.");
+  } catch (e) { status("Vietnamese voices failed: " + e.message, true); }
+}
+function fillLang(sel, value) {
+  sel.innerHTML = LANG_CODES.map((c) => `<option value="${c}">${NAMES[c]}</option>`).join("");
+  sel.value = LANG_CODES.includes(value) ? value : "en";
+}
+if ((S.home || "en") === S.lang) S.lang = S.lang === "en" ? "ru" : "en";   // an old saved state could hold one language twice
+fillLang($("homeLang"), S.home || "en");
+fillLang($("theirLang"), S.lang);
+function prepareLangs() {
+  const langs = [S.home || "en", S.lang];
+  if (langs.includes("vi")) loadVieNeu();
+  const picked = [S.voice[S.lang], S.voice[home()], (VOICES[S.lang] || [])[0], (VOICES[home()] || [])[0]];
+  if (picked.some((v) => /-(en|ru|it|fr|es|ca|de|nl)$/.test(v || "")))
+    fetch("/api/preload/xtts", { method: "POST" }).catch(() => {});
+  fetch("/api/preload", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ langs, hear: S.hearRu || "whisper" }) }).catch(() => {});
+}
+function hearUrl(lang, extra) {
+  const engine = lang === "ru" && S.hearRu === "giga" ? "&engine=giga" : "";
+  return `/api/hear?lang=${lang}${engine}${extra || ""}`;
+}
+$("aid").onchange = () => { S.aid = $("aid").value; S.gloss = true; render(); $("aid").blur(); };
+function pickLang(side, code) {
+  const other = side === "home" ? "lang" : "home", old = side === "home" ? home() : S.lang;
+  if (code === (other === "home" ? home() : S.lang)) S[other] = old;   // same language on both sides: trade
+  S[side] = code;
+  render(); prepareLangs();
+}
+$("homeLang").onchange = () => { pickLang("home", $("homeLang").value); $("homeLang").blur(); };
+$("theirLang").onchange = () => { pickLang("lang", $("theirLang").value); $("theirLang").blur(); };
+document.querySelectorAll("[data-q]").forEach((b) => b.onclick = () => { S.quality = b.dataset.q; render(); });
+$("tone").onchange = () => { S.tone = $("tone").value; render(); };
+async function setPerf(level) {
+  const r = await fetch("/api/perf", { method: "POST", body: JSON.stringify({ level }) });
+  if (r.ok) { store.set("perf", level); status(`Speed: ${level}.`); } else status("Speed change failed.", true);
+}
+$("perf").onchange = () => setPerf($("perf").value);
+$("delay").value = String(store.get("delay", 3));
+$("delay").onchange = () => { store.set("delay", +$("delay").value); status(`Waits ${$("delay").value} s before speaking.`); };
+$("perf").value = store.get("perf", "efficient");
+setPerf($("perf").value);
+$("voice").onchange = () => { S.voice[S.lang] = $("voice").value; render(); };
+$("voiceEn").onchange = () => { S.voice[home()] = $("voiceEn").value; render(); };
+$("hearXx").onclick = () => previewVoice($("voice").value, S.lang);
+$("hearEn").onclick = () => previewVoice($("voiceEn").value, home());
+for (const [id, side] of [["bgEn", home], ["bgXx", () => S.lang]]) $(id).onchange = () => {
+  const v = $(id).value, l = side(); $(id).blur();
+  if (v === "pick") { renderBg(); pickPhoto(l); } else setBg(l, /^\d+$/.test(v) ? +v : v);
+};
+for (const [id, side] of [["lowEn", home], ["lowXx", () => S.lang]]) $(id).onchange = () => {
+  S.low = { ...S.low, [side()]: $(id).value }; store.set("low", S.low); $(id).blur(); renderBg();
+};
+$("bgPow").oninput = () => { S.bgPow = +$("bgPow").value; store.set("bgPow", S.bgPow); document.body.style.setProperty("--bgPow", S.bgPow / 100); };
+let gAt = 0;
+function showGuide() {
+  const l = LANG_CODES[gAt];
+  $("gFlags").innerHTML = flags(l); $("gLang").textContent = NAMES[l]; $("gHead").textContent = "Good to know";
+  $("gList").innerHTML = GUIDE[l].ok.map((t) => `<li>${esc(t)}</li>`).join("");
+  $("gPage").textContent = `${gAt + 1} / ${LANG_CODES.length}`;
+}
+const turnPage = (d) => { gAt = (gAt + d + LANG_CODES.length) % LANG_CODES.length; showGuide(); };
+$("tGuide").onclick = () => { gAt = LANG_CODES.indexOf(S.lang); showGuide(); $("guide").showModal(); };
+$("gPrev").onclick = () => turnPage(-1); $("gNext").onclick = () => turnPage(1); $("gClose").onclick = () => $("guide").close();
+$("guide").addEventListener("keydown", (e) => {
+  e.stopPropagation();                                  // the talk keys stay quiet while reading
+  if (e.key === "ArrowLeft") turnPage(-1); if (e.key === "ArrowRight") turnPage(1);
+});
+function setWarn(on) { S.warn = on; store.set("warn", on); render(); }
+$("tWarn").onclick = () => { setWarn(!S.warn); };
+document.addEventListener("click", (e) => { if (e.target.classList.contains("warnOff")) setWarn(false); });
+$("tTravel").onclick = () => { S.travel = !S.travel; render(); };
+$("tGloss").onclick = () => { S.gloss = !S.gloss; render(); };
+$("tTr").onclick = () => { S.tr = !S.tr; render(); };
+$("tLatch").onclick = () => { S.latch = !S.latch; render(); status(S.latch ? "Tap to latch: on (tap Shift to start, tap again to stop)." : "Tap to latch: off (hold to talk)."); };
+$("tAhead").onclick = () => { S.ahead = !S.ahead; render(); status(S.ahead ? "Work ahead: on (translates while you talk)." : "Work ahead: off."); };
+$("tDiar").onclick = () => { S.diar = !S.diar; render(); status(S.diar ? "Who's talking: on (speaker labels and voices)." : "Who's talking: off (one voice, faster)."); };
+$("tSayAlso").onclick = () => { S.sayAlso = !S.sayAlso; render(); status(S.sayAlso ? "Also the original: on. The source line is spoken after the translation." : "Also the original: off. Use the play button on a line when you want it."); };
+$("ruHear").onchange = () => { S.hearRu = $("ruHear").value; render(); prepareLangs(); status(S.hearRu === "giga" ? "Russian hearing: GigaAM on the CPU. The first line loads it." : "Russian hearing: Whisper on the NPU."); };
+
+
+function setMode(m) {
+  if (S.mode === "live" && m !== "live") stopLive();
+  if (S.mode === "listen" && m !== "listen") stopListen();
+  S.mode = m; render();
+  if (m === "solo") toggleSplit(true);
+  status({ table: "Across the table.", solo: "Solo. Tab flips whose turn.", live: "Live call: talk, a pause sends.", text: "Text only, no sound.",
+           listen: "Listening only: shows what is said around you, never speaks, saves nothing." }[m]);
+  if (m === "live") startLive();
+  if (m === "listen") startListen();
+}
+const silent = () => S.mode === "text" || S.mode === "listen";
+
+// ---------- speaking ----------
+// ---------- player (lessons from the speech pad's player) ----------
+// One queue for both sides. Each item: {text, lang, voice, blob, done}. Audio is fetched when queued (no gap).
+// Replies wait while someone is recording. ⏮ restarts if > 3 s in, else plays the previous one (last 10 kept).
+const audio = $("audio");
+const queue = []; const history = []; let current = null;
+audio.playbackRate = +store.get("rate", 1); audio.volume = store.get("vol", 100) / 100;
+$("pRate").value = String(audio.playbackRate); $("pVol").value = String(Math.round(audio.volume * 100));
+const playing = () => !!current && !audio.paused;
+function fmtT(t) { t = Math.max(0, t || 0); return `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`; }
+function showQueue() {
+  const n = queue.length;
+  $("backlog").hidden = n === 0; $("blN").textContent = n; $("backlog").classList.toggle("many", n >= 3);
+  $("pPlay").textContent = playing() ? "⏸" : "▶";
+  const pb = current && current.el && current.el.querySelector(".lpPlay");
+  if (pb) pb.textContent = playing() ? "⏸" : "▶";
+  $("nowText").textContent = current ? current.text : "Nothing playing.";
+  $("nowText").className = "now " + (current ? (current.lang === home() ? "en" : "xx") : "");
+  $("pSave").disabled = !current && !history.length;
+}
+// Every line block owns its item: its own ▶, position bar and Save MP3. Audio is made once and reused.
+const isCur = (it) => !!current && (current === it || Object.getPrototypeOf(current) === it);
+const FEMALE = /^(af_|bf_|xenia|baya|kseniya|irina|amy|lessac|vais1000|25hours|ngoclan|minhanh|thuha|yennhi|tetiana|ana-|claribel-|daisy-|sofia-)/;
+const isFemale = (v) => FEMALE.test(v) || VIENEU_F.has(v);
+const spkGender = {};      // speaker -> "f"/"m" from their pitch (server); voices follow it
+const autoVoice = {};      // lang -> speaker -> voice, so a speaker keeps the same voice all session
+function voiceFor(lang, speaker) {
+  const chosen = lang === home() ? $("voiceEn").value : $("voice").value;
+  const picked = ((S.spk || {})[lang] || {})[speaker];
+  if (picked && (VOICES[lang] || []).includes(picked)) return picked;
+  const g = spkGender[speaker];
+  if (speaker) noteSpeaker(speaker);
+  if (g) {                 // a high voice gets a female voice, a low one a male voice, in the chosen family
+    const mine = (autoVoice[lang] ||= {});
+    if (mine[speaker]) return mine[speaker];
+    const isF = isFemale;
+    if ((isF(chosen) ? "f" : "m") === g && !Object.values(mine).includes(chosen)) return (mine[speaker] = chosen);
+    const fam = (VOICES[lang] || []).filter((v) => engineOf(v) === engineOf(chosen));
+    const pool = [...fam, ...(VOICES[lang] || [])].filter((v) => (isF(v) ? "f" : "m") === g);
+    const free = pool.find((v) => !Object.values(mine).includes(v));
+    return (mine[speaker] = free || pool[0] || chosen);
+  }
+  if (!speaker || speaker === 1) return chosen;
+  // stay in the chosen voice's family (XTTS with XTTS, Silero with Silero): no rough Piper voice by surprise
+  const family = (VOICES[lang] || []).filter((v) => engineOf(v) === engineOf(chosen));
+  const all = family.length > 1 ? family : (VOICES[lang] || [chosen]);
+  const f = isFemale(chosen);
+  const other = all.filter((v) => isFemale(v) !== f), same = all.filter((v) => isFemale(v) === f && v !== chosen);
+  const order = [];
+  for (let i = 0; i < Math.max(other.length, same.length); i++) { if (other[i]) order.push(other[i]); if (same[i]) order.push(same[i]); }
+  return order.length ? order[(speaker - 2) % order.length] : chosen;
+}
+// Above each block: its voice clip is being made, is ready to play, or failed.
+function voiceTag(item, state) {
+  if (!item.el || item.el._tagItem !== item) return;
+  for (const e of sameRow(item.el)) {
+    let b = e.querySelector(":scope > .vtag");
+    if (!b) { b = document.createElement("div"); e.prepend(b); }
+    b.className = "vtag " + state;
+    b.textContent = { making: "⏳ Making voice clip…", ready: "✓ Voice clip ready", fail: "Voice clip failed" }[state];
+  }
+}
+function makeItem(text, lang, el, speaker = 0) {
+  const item = { text, lang, el, speaker, voice: voiceFor(lang, speaker) };
+  item.finished = new Promise((ok) => item.done = ok);
+  let made = null;
+  Object.defineProperty(item, "blob", { get() {
+    if (made) return made;
+    made = saySlot(() => (voiceTag(item, "making"), fetch("/api/say", { method: "POST", body: JSON.stringify({ text, voice: item.voice }) })
+      .then((r) => r.ok ? r.blob() : r.text().then((t) => { throw new Error(t.slice(0, 200)); }))
+      .then((b) => { item._made = true; voiceTag(item, "ready"); return b; }, (e) => { voiceTag(item, "fail"); throw e; })));
+    return made;
+  } });
+  if (el && !el._tagItem) el._tagItem = item;          // the translation's voice; replaying the original keeps its own button
+  // audio is made just ahead of playback (see prefetch): asking for every line at once filled Firefox's
+  // ~6 connections with waiting XTTS calls, and translations queued behind them (take 20:05)
+  const b = el && el.querySelector(".lpPlay");
+  if (b) b.onclick = () => {
+    if (isCur(item)) { audio.paused ? audio.play() : audio.pause(); return; }
+    replay(item);
+  };
+  return item;
+}
+function speakLine(text, lang) {
+  if (silent() || !text) return Promise.resolve();
+  const item = makeItem(text, lang, null);
+  queue.push(item); showQueue(); pump();
+  return item.finished;
+}
+async function playItem(item) {
+  current = item;
+  document.querySelectorAll(".line.playing, .row.playing, .bubble.playing").forEach((l) => l.classList.remove("playing"));
+  if (item.el) sameRow(item.el).forEach((e) => e.classList.add("playing"));
+  let blob;
+  try { blob = await item.blob; } catch (e) { status("Voice failed: " + e.message, true); finish(); return; }
+  if (current !== item) return;
+  audio.src = URL.createObjectURL(blob);
+  audio.playbackRate = +$("pRate").value;
+  audio.play().catch(() => {}); showQueue();
+}
+function finish() {           // the current item ended, was skipped or failed
+  if (current && current.el) {
+    sameRow(current.el).forEach((e) => e.classList.remove("playing"));
+    const pb = current.el.querySelector(".lpPlay"); if (pb) pb.textContent = "▶";
+    sameRow(current.el).forEach((e) => e.querySelectorAll(".sw.now").forEach((w) => w.classList.remove("now")));
+  }
+  if (current) { history.push(current); if (history.length > 10) history.shift(); current.done(); }
+  current = null; showQueue(); pump();
+}
+// Voices for EVERY waiting line are made ahead (the CPU kept idling during long takes when only 2 were),
+// but at most SAY_PARALLEL requests at once, so Firefox's ~6 connections stay free for translations.
+const SAY_PARALLEL = 2;
+let sayInFlight = 0; const sayWaiting = [];
+async function saySlot(fn) {
+  if (sayInFlight >= SAY_PARALLEL) await new Promise((ok) => sayWaiting.push(ok));
+  sayInFlight++;
+  try { return await fn(); } finally { sayInFlight--; const nx = sayWaiting.shift(); if (nx) nx(); }
+}
+function prefetch() {
+  for (const it of [current, ...queue]) if (it) void it.blob;   // queued in order; the slot limits how many run
+}
+let recEndedAt = 0;          // when the last talk key was let go
+function pump() {
+  prefetch();
+  if (current || !queue.length || rec) return;   // never talk over someone who is recording
+  const wait = (+store.get("delay", 3)) * 1000 - (performance.now() - recEndedAt);
+  if (recEndedAt && wait > 0) { clearTimeout(pump.t); pump.t = setTimeout(pump, wait); return; }   // a breath first
+  playItem(queue.shift());
+  prefetch();
+}
+audio.onended = finish;
+audio.onerror = () => { if (current && audio.src) finish(); };
+audio.onplay = audio.onpause = showQueue;
+audio.ontimeupdate = () => {
+  if (!audio.duration) return;
+  $("pPos").value = String(Math.round(1000 * audio.currentTime / audio.duration));
+  $("pTime").textContent = `${fmtT(audio.currentTime)} / ${fmtT(audio.duration)}`;
+  if (current && current.el) {
+    // the word being spoken moves along (estimated by letters: each word's share of the line)
+    const groups = sameRow(current.el).map((e) => [...e.querySelectorAll(".sw")]).filter((g) => g.length);
+    for (const ws of groups) {
+      const total = ws.reduce((n, w) => n + w.textContent.length + 1, 0);
+      let at = total * audio.currentTime / audio.duration, k = 0;
+      while (k < ws.length - 1 && at > ws[k].textContent.length + 1) { at -= ws[k].textContent.length + 1; k++; }
+      ws.forEach((w, i) => w.classList.toggle("now", i === k));
+    }
+    const card = current.el.closest(".take");
+    if (card && card._items) {
+      const i = card._items.findIndex((it) => isCur(it));
+      const frac = (i + audio.currentTime / audio.duration) / card._items.length;
+      card.querySelector(".tkPos").value = String(Math.round(1000 * frac));
+      card.querySelector(".tkTime").textContent = `turn ${i + 1}/${card._items.length}`;
+    }
+  }
+};
+$("pPos").oninput = () => { if (audio.duration) audio.currentTime = audio.duration * $("pPos").value / 1000; };
+$("pPlay").onclick = togglePlay;
+function togglePlay() {
+  if (current) { audio.paused ? audio.play() : audio.pause(); }
+  else if (queue.length) pump();
+  else if (history.length) replay(history[history.length - 1]);
+}
+$("pBack").onclick = () => { audio.currentTime = Math.max(0, audio.currentTime - 5); };
+$("pFwd").onclick = () => { if (audio.duration) audio.currentTime = Math.min(audio.duration - 0.05, audio.currentTime + 5); };
+$("pNext").onclick = skip; $("blSkip").onclick = skip;
+function skip() { if (current) { audio.pause(); finish(); } else if (queue.length) { queue.shift().done(); showQueue(); } }
+$("pPrev").onclick = () => {
+  if (current && audio.currentTime > 3) { audio.currentTime = 0; return; }
+  const prev = history[history.length - 1];
+  if (prev) replay(prev);
+};
+function replay(item) {             // play an earlier item now, ahead of the queue
+  const copy = Object.create(item); copy.finished = new Promise((ok) => copy.done = ok);
+  if (current) { audio.pause(); queue.unshift(current); current = null; }
+  queue.unshift(copy); showQueue(); pump();
+}
+function clearQueue() {
+  queue.splice(0).forEach((i) => i.done());
+  if (current) { audio.pause(); finish(); }
+  showQueue();
+}
+$("blClear").onclick = clearQueue;
+$("pRate").onchange = () => { audio.playbackRate = +$("pRate").value; store.set("rate", audio.playbackRate); };
+$("pVol").oninput = () => { audio.volume = $("pVol").value / 100; store.set("vol", +$("pVol").value); };
+$("pSave").onclick = () => saveMp3(current || history[history.length - 1]);
+async function saveMp3(item) {
+  if (!item) return;
+  const r = await fetch("/api/say?fmt=mp3", { method: "POST", body: JSON.stringify({ text: item.text, voice: item.voice }) });
+  if (!r.ok) { status("Save failed.", true); return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob());
+  a.download = `translation-${item.lang}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.mp3`; a.click();
+}
+
+// ---------- translating ----------
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// Long takes are cut into chunks of ~2 sentences: each chunk shows and speaks as soon as it is ready,
+// while the next one translates (a 2-minute take no longer waits for one giant answer).
+// Paragraphs: a new point starts with one of these, or with another speaker, or once a block is long.
+const PARA_MAX = 700;
+const NEW_POINT = Object.fromEntries(Object.entries({
+  en: "meanwhile|in the meantime|at the same time|next|moving on|finally|lastly|first of all|firstly|secondly|in other news|anyway|by the way|in conclusion|let's talk|let's move|another thing",
+  ru: "тем временем|в то же время|далее|наконец|во-первых|во-вторых|кстати|в заключение|итак|перейдём|перейдем",
+  uk: "тим часом|водночас|далі|нарешті|по-перше|по-друге|до речі|отже|перейдімо",
+  es: "mientras tanto|al mismo tiempo|a continuación|por último|finalmente|en primer lugar|en segundo lugar|por cierto|en conclusión|por otro lado",
+  it: "nel frattempo|allo stesso tempo|passiamo|infine|in primo luogo|in secondo luogo|a proposito|in conclusione|d'altra parte",
+  fr: "pendant ce temps|en même temps|ensuite|enfin|premièrement|deuxièmement|au fait|en conclusion|par ailleurs|d'autre part",
+  ca: "mentrestant|al mateix temps|a continuació|finalment|en primer lloc|en segon lloc|per cert|en conclusió|d'altra banda",
+  de: "inzwischen|unterdessen|gleichzeitig|als nächstes|schließlich|erstens|zweitens|übrigens|zum schluss|kommen wir",
+  nl: "ondertussen|intussen|tegelijkertijd|vervolgens|tot slot|ten eerste|ten tweede|trouwens|overigens",
+  sv: "under tiden|samtidigt|härnäst|slutligen|för det första|för det andra|förresten|avslutningsvis",
+  no: "i mellomtiden|samtidig|deretter|til slutt|for det første|for det andre|forresten",
+  da: "i mellemtiden|samtidig|dernæst|til sidst|for det første|for det andet|forresten",
+  hy: "միևնույն ժամանակ|այդ ընթացքում|հաջորդը|վերջապես|առաջին հերթին|երկրորդ|ի դեպ",
+  vi: "trong khi đó|đồng thời|tiếp theo|cuối cùng|thứ nhất|thứ hai|nhân tiện|tóm lại",
+}).map(([l, w]) => [l, new RegExp(`^(${w})(?=[\\s,.:]|$)`, "i")]));
+const newPoint = (text, lang) => !!(NEW_POINT[lang] && NEW_POINT[lang].test(text.trim().replace(/’/g, "'").replace(/^(and|but|so|now|y|e|et|und|и|а|но)[\s,]+/i, "")));
+function startsParagraph(card, text, lang, sp) {
+  const p = card._para;
+  const fresh = !p || (sp && p.sp && sp !== p.sp) || newPoint(text, lang) || p.len + text.length > PARA_MAX;
+  card._para = { sp: sp || (p && p.sp) || 0, len: (fresh ? 0 : p.len) + text.length };
+  return fresh;
+}
+function chunksOf(text, lang = "", max = 450) {
+  const [done, rest] = splitOpen(text), sents = [];
+  for (let t = done; t;) { const e = sentenceEnd(t); sents.push(t.slice(0, e) + " "); t = t.slice(e).trim(); }
+  if (rest) sents.push(rest);
+  const out = []; let cur = "";
+  for (const s of sents) {
+    if (cur && ((cur + s).length > max || newPoint(s, lang))) { out.push(cur.trim()); cur = ""; }
+    cur += s;
+    while (cur.length > max * 1.6) {           // no punctuation: cut at a space
+      const cut = cur.lastIndexOf(" ", max) > 0 ? cur.lastIndexOf(" ", max) : max;
+      out.push(cur.slice(0, cut).trim()); cur = cur.slice(cut);
+    }
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+let lastSource = "";   // previous source line, so Smart can finish a cut sentence
+let openLine = "";     // a thought with no ending yet; the next words join it before anyone translates it
+const OPEN_MAX = 400;
+// Where the first (or last) finished sentence ends; 0 = none. "Mr." "U.S." "5.6" "i.e." do not end one.
+function sentenceEnd(s, last = false) {
+  let end = 0;
+  for (const m of s.matchAll(/[.!?…。։]+["'”»)\]]*(?=\s|$)/g)) {
+    if (m[0][0] === "." && m[0].length === 1 && /(^|[\s.])(\p{L}|Mr|Mrs|Ms|Dr|St|vs|Gen|Sen|Lt|Col|Prof)$/u.test(s.slice(0, m.index)) && m.index + 1 < s.trimEnd().length) continue;
+    end = m.index + m[0].length;
+    if (!last) return end;
+  }
+  return last ? end : end || s.length;
+}
+// [finished sentences, the unfinished rest]. A rest with no ending for OPEN_MAX letters is cut at a comma.
+function splitOpen(text) {
+  const t = text.trim(), e = sentenceEnd(t, true);
+  return [t.slice(0, e).trim(), t.slice(e).trim()];
+}
+function cutLong(rest) {
+  if (rest.length < OPEN_MAX) return ["", rest];
+  const c = Math.max(rest.lastIndexOf(", "), rest.lastIndexOf("; "));
+  const at = c > OPEN_MAX / 3 ? c + 1 : rest.lastIndexOf(" ");
+  return at > 0 ? [rest.slice(0, at).trim(), rest.slice(at).trim()] : [rest, ""];
+}
+const PARALLEL = 3;
+let inFlight = 0; const waiting = [];
+async function slot(fn) {
+  if (inFlight >= PARALLEL) await new Promise((ok) => waiting.push(ok));
+  inFlight++;
+  try { return await fn(); } finally { inFlight--; const nx = waiting.shift(); if (nx) nx(); }
+}
+function translateOne(text, from, to, extra) { return slot(() => translateNow(text, from, to, extra)); }
+async function translateNow(text, from, to, extra = {}) {
+  const r = await fetch("/api/translate", { method: "POST",
+    body: JSON.stringify({ text, direction: `${from}-${to}`, quality: FAST_PAIRS.has(`${from}-${to}`) ? S.quality : "smart", tone: S.tone,
+      previous: extra.previous || "", speaker: extra.speaker || "" }) });
+  const out = await r.json();
+  if (!r.ok) throw new Error(out.error || "Translation failed.");
+  return out;
+}
+const sameRow = (el) => el.dataset && el.dataset.row ? [...document.querySelectorAll(`[data-row="${el.dataset.row}"]`)] : [el];
+let rowSeq = 0;
+// One card per take: the other language on the left, English on the right, one row per speaker turn.
+// Rows speak as soon as each is translated; the card's player replays the whole take; Save = one MP3.
+const NAMES_FULL = NAMES;
+const FAST_PAIRS = new Set(["en-ru", "ru-en", "en-vi", "vi-en"]);
+function home() { return S.home || "en"; }
+const words = (t) => t.split(/\s+/).filter(Boolean).map((w) => `<span class="sw">${esc(w)}</span>`).join(" ");
+function newCard(from) {
+  const card = document.createElement("div");
+  card.className = "take"; card.dataset.xx = S.lang; card.dataset.en = home();
+  card.style.setProperty("--lowXx", lowImage(S.lang)); card.style.setProperty("--lowEn", lowImage(home()));
+  card._items = [];
+  card.innerHTML = `<div class="take-head"><span class="h-xx">${NAMES[S.lang] || S.lang}${flags(S.lang)}</span><span class="h-en">${NAMES[home()] || home()}${flags(home())}</span></div>` +
+    `<div class="rows"></div>` +
+    `<div class="lp"><button class="tkPlay" title="Play the whole take">▶ Play take</button>` +
+    `<input type="range" class="tkPos" min="0" max="1000" value="0" aria-label="Take position" disabled>` +
+    `<span class="ptime tkTime"></span><button class="tkSave" title="The whole take as one MP3, each speaker in their voice">Save MP3</button></div>` +
+    `<div class="meta tkMeta"></div>`;
+  card.querySelector(".tkPlay").onclick = () => {
+    if (card._items.some((it) => isCur(it))) { audio.paused ? audio.play() : audio.pause(); return; }
+    replayAll(card._items);
+  };
+  card.querySelector(".tkSave").onclick = () => saveTake(card._items);
+  $("log").prepend(card);
+  return card;
+}
+// Whisper invents these from near-silence (take 20:57: a lone "you."); drop a turn that is only one of them
+const NOISE = new Set(["you", "thank you", "thanks for watching", "thank you for watching", "bye", "okay", "hmm",
+  "продолжение следует", "спасибо", "спасибо за просмотр", "субтитры", "cảm ơn", "cảm ơn các bạn đã xem"]);
+function whisperNoise(t) { return NOISE.has(t.toLowerCase().replace(/[^\p{L}\s]/gu, "").replace(/\s+/g, " ").trim()); }
+// start: begin every translation of these turns now (they run PARALLEL at a time); returns what translateTake shows
+function startTranslations(turns, from, opt = {}) {
+  // no letters (a lone "." from a near-silent take) = nothing to translate: Gemma answered such lines with
+  // "Please provide the English line..." which then got spoken (take 20:55)
+  turns = turns.map((t) => ({ ...t, text: collapseRepeats((t.text || "").trim()) })).filter((t) => /\p{L}/u.test(t.text) && !whisperNoise(t.text));
+  const flush = opt.flush !== false;
+  let pending = openLine;
+  const ready = [];
+  for (const t of turns) {
+    const text = (pending ? pending + " " : "") + t.text;
+    pending = "";
+    if (flush) { ready.push({ ...t, text }); continue; }
+    const [done, rest] = splitOpen(text), [more, open] = cutLong(rest);
+    const now = [done, more].filter(Boolean).join(" ");
+    if (now) ready.push({ ...t, text: now });
+    pending = open;                                   // the half sentence waits for its other half
+  }
+  if (flush && pending) ready.push({ speaker: 0, text: pending });
+  openLine = flush ? "" : pending;
+  const to = from === home() ? S.lang : home();
+  const jobs = [];
+  let previous = lastSource;
+  for (const t of ready) for (const part of chunksOf(t.text, from)) {
+    const job = { speaker: t.speaker || 0, gender: t.gender || "", text: part, previous };
+    jobs.push(job);
+    previous = part;
+  }
+  if (jobs.length) lastSource = jobs[jobs.length - 1].text;
+  for (const j of jobs) {
+    j.out = translateOne(j.text, from, to, { previous: j.previous, speaker: j.gender });
+    j.out.catch(() => {});
+  }
+  return jobs;
+}
+async function translateTake(turns, from, card = null, started = null) {
+  const jobs = started || startTranslations(turns, from);
+  if (!jobs.length) { if (!card) status("Nothing heard."); return { spoken: Promise.resolve() }; }
+  const to = from === home() ? S.lang : home();
+  card = card || newCard(from);
+  let spoken = Promise.resolve(), took = 0;
+  for (let i = 0; i < jobs.length; i++) {
+    status(`Translating${jobs.length > 1 ? ` turn ${i + 1} of ${jobs.length}` : ""}…`);
+    let out;
+    try { out = await jobs[i].out; } catch (e) { status(e.message, true); return { spoken }; }
+    took += out.took_s;
+    const sp = jobs[i].speaker;
+    const mine = from === home();
+    const xxText = mine ? out.text : jobs[i].text, enText = mine ? jobs[i].text : out.text;
+    const otherText = from !== to ? jobs[i].text : "";
+    const otherLang = from;
+    const row = document.createElement("div");
+    row.className = startsParagraph(card, jobs[i].text, from, sp) ? "row para" : "row";
+    row.dataset.row = String(++rowSeq);
+    const said = (side) => (side === to ? words : esc);      // the spoken side gets word spans (moving highlight)
+    row.innerHTML =
+      `<div class="cell xx">${sp ? `<b class="who s${sp}">Speaker ${sp}</b> ` : ""}<span class="txt">${said(mine ? to : from)(xxText)}</span>` +
+      (otherText ? `<button class="viPlay" title="Speak this line in ${NAMES[otherLang] || otherLang}">▶ ${(otherLang || "").toUpperCase()}</button>` : "") +
+      `<div class="gloss"></div></div>` +
+      `<div class="cell en"><span class="txt">${said(home())(enText)}</span>` +
+      `<button class="lpPlay" title="Play this turn">▶</button><div class="gloss"></div></div>`;
+    card.querySelector(".rows").append(row);
+    addBubbles(row.dataset.row, sp, said(mine ? to : from)(xxText), said(home())(enText), mine ? "en" : "xx");
+    if (sp && jobs[i].text) { lastSaid[sp] = jobs[i].text; renderSpk(); }
+    if (jobs[i].gender) spkGender[sp] = jobs[i].gender;
+    const item = makeItem(out.text, to, row, sp);
+    card._items.push(item);
+    if (S.gloss) {
+      const box = (side) => row.querySelector(`.cell.${side} .gloss`);
+      // talking: the translation, so the speaker can say it. listening: the words that were said.
+      if (S.aid !== "listen") addGloss(box(mine ? "xx" : "en"), out.text, to, from);
+      if (S.aid !== "talk") addGloss(box(mine ? "en" : "xx"), jobs[i].text, from, to);
+    }
+    const vb = row.querySelector(".viPlay");
+    if (vb && otherText) vb.onclick = () => {
+      const viItem = makeItem(otherText, otherLang, row, sp);
+      queue.push(viItem); showQueue(); pump();
+    };
+    if (!silent()) { queue.push(item); showQueue(); pump(); }
+    if (S.sayAlso && otherText && !silent()) {
+      const viItem = makeItem(otherText, otherLang, row, sp);
+      queue.push(viItem); showQueue(); pump();
+    }
+    spoken = spoken.then(() => item.finished);
+  }
+  card.querySelector(".tkMeta").textContent =
+    `${from} → ${to} · ${S.quality} · ${S.tone} · ${jobs.length} turn${jobs.length > 1 ? "s" : ""} · ${took.toFixed(1)}s`;
+  status("Done.");
+  return { spoken };      // a bare promise would make "await" wait for the speech too
+}
+function replayAll(items) {
+  if (current) { audio.pause(); finish(); }
+  queue.splice(0).forEach((i) => i.done());
+  for (const it of items) { const c = Object.create(it); c.finished = new Promise((ok) => c.done = ok); queue.push(c); }
+  showQueue(); pump();
+}
+async function saveTake(items) {
+  if (!items.length) return;
+  status("Making one MP3 of the take…");
+  const r = await fetch("/api/say_take?fmt=mp3", { method: "POST",
+    body: JSON.stringify({ parts: items.map((it) => ({ text: it.text, voice: it.voice })) }) });
+  if (!r.ok) { status("Save failed.", true); return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob());
+  a.download = `take-${items[0].lang}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.mp3`; a.click();
+  status("Saved.");
+}
+// kept for typed lines and older callers: one line = a one-turn take
+async function translateLine(text, from, speaker = 0) { const r = await translateTake([{ speaker, text }], from); await r.spoken; }
+
+// Word-by-word view arrives after the translation (it is the slow part).
+// One at a time: many at once made translations wait minutes behind them (2026-12-03).
+let glossTail = Promise.resolve();
+function addGloss(box, foreign, lang, reader) {
+  box.innerHTML = '<span class="lit">word by word…</span>';
+  return glossTail = glossTail.then(() => fillGloss(box, foreign, lang, reader));
+}
+async function fillGloss(box, foreign, lang, reader) {
+  try {
+    const r = await fetch("/api/gloss", { method: "POST", body: JSON.stringify({ text: foreign, lang, quality: "fast", reader }) });
+    const g = await r.json();
+    if (!r.ok) throw new Error(g.error);
+    box.innerHTML = g.gloss.map(([w, lit, tr]) =>
+      // hidden separators: a copy reads "больших (bolshikh) large · " instead of "большихbolshikhlarge"
+      `<div class="w"><span class="fw">${esc(w)}</span><span class="cp"> (</span><span class="tr">${tr === w ? "" : esc(tr)}</span><span class="cp">) </span>` +
+      `<span class="lit">${esc(lit)}</span><span class="cp"> · </span></div>`).join("");
+  } catch (e) { box.innerHTML = '<span class="lit">word by word failed</span>'; }
+}
+
+// Whisper sometimes loops ("pink, pink, pink..."). Keep at most 2 back-to-back copies (speech pad lesson).
+function collapseRepeats(text) {
+  let words = text.split(/\s+/).filter(Boolean);
+  const norm = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}']/gu, "");
+  const key = (a, i, n) => a.slice(i, i + n).map(norm).join(" ");
+  for (let n = 1; n <= 16; n++) {
+    const out = []; let i = 0;
+    while (i < words.length) {
+      if (i + n > words.length) { out.push(words[i]); i++; continue; }
+      const seg = key(words, i, n); let reps = 1;
+      while (i + (reps + 1) * n <= words.length && key(words, i + reps * n, n) === seg) reps++;
+      // short phrases: keep 2 copies ("no, no" is real); 6+ words said twice in a row is a Whisper echo: keep 1
+      const keep = n >= 6 ? 1 : 2;
+      if (reps > keep && seg) { out.push(...words.slice(i, i + keep * n)); i += reps * n; } else { out.push(words[i]); i++; }
+    }
+    words = out;
+  }
+  return words.join(" ");
+}
+
+// ---------- recording ----------
+let rec = null, recLang = null, recStream = null, chunks = [], cancelled = false;
+async function startRec(lang) {
+  if (rec) return;
+  try { recStream = recStream || await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { status("The microphone is blocked. Allow it for 127.0.0.1.", true); return; }
+  const mine = []; chunks = mine; cancelled = false; recLang = lang;
+  const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "";
+  rec = new MediaRecorder(recStream, mime ? { mimeType: mime } : undefined);
+  rec.ondataavailable = (e) => { if (e.data && e.data.size) mine.push(e.data); };
+  rec.onstop = async () => {
+    const lang = recLang; rec = null; latched = false; document.body.classList.remove("latched"); recEndedAt = performance.now(); showRec(null); stopPreview(); const A = stopAhead(); pump();
+    if (cancelled) { status("Cancelled: both keys were held."); return; }
+    const blob = new Blob(mine, { type: mime || "audio/webm" });
+    if (blob.size < 2000) { status("Too short."); return; }
+    if (A && A.cut > 0) {                               // work ahead already did all but the last part
+      lastTake = { blob, lang };
+      status("Finishing the last part…");
+      return hearStreamed(blob, lang, { from: A.cut, session: A.session });
+    }
+    await hearTake(blob, lang);
+  };
+  rec.start(250); showRec(lang); startPreview(mine, mime, lang); startAhead(mine, mime, lang); status(`Listening (${NAMES[lang] || lang})…`);
+}
+// Live preview. Whisper: the last 8 seconds, replaced each time.
+// Parakeet: the speech pad's hybrid. Every 1.2 s, re-hear only the unsettled tail.
+// Once that tail is longer than 12 s, lock those words. On stop, the full hear replaces the line.
+let preview = null;
+function startPreview(mine, mime, lang) {
+  stopPreview();
+  const to = lang === home() ? S.lang : home();
+  let busy = false, liveLocked = "", liveFrom = 0;
+  $("liveSrc").textContent = "…"; $("liveDst").textContent = ""; $("live").hidden = false;
+  preview = setInterval(async () => {
+    if (busy || mine.length < 4) return;
+    busy = true;
+    try {
+      const extra = "&live=1";
+      const r = await fetch(hearUrl(lang, extra), { method: "POST", body: new Blob(mine, { type: mime || "audio/webm" }) });
+      const h = await r.json();
+      if (preview && r.ok && h.text) {
+        let tail = collapseRepeats(h.text);
+        $("liveSrc").textContent = tail;
+        liveBubbles(lang, tail, null);
+        const t = await fetch("/api/translate", { method: "POST",
+          body: JSON.stringify({ text: tail, direction: `${lang}-${to}`, quality: "fast", live: true }) });
+        const o = await t.json();
+        if (preview && t.ok) { $("liveDst").textContent = o.text; liveBubbles(lang, null, o.text); }
+      }
+    } catch {}
+    busy = false;
+  }, 1000);   // one request in flight at a time, so this is "as soon as the last one finished"
+}
+function stopPreview() {
+  clearInterval(preview); preview = null; $("live").hidden = true;
+  document.querySelectorAll(".bubble.livebub").forEach((b) => b.remove());
+}
+// split view: the words being heard grow in a dashed bubble on the speaker's side, the quick translation on the other side
+function liveBubbles(lang, said, translated) {
+  const srcPane = lang === home() ? "paneEn" : "paneXx", dstPane = lang === "en" ? "paneXx" : "paneEn";
+  for (const [pane, text] of [[srcPane, said], [dstPane, translated]]) {
+    if (text == null) continue;
+    let b = $(pane).querySelector(".bubble.livebub");
+    if (!b) {
+      b = document.createElement("div");
+      b.className = `bubble livebub from-${lang === home() ? "en" : "xx"}`;
+      $(pane).append(b);
+    }
+    b.innerHTML = `<span class="livetag2">● live</span><br>${esc(text)}`;
+    if (!$("split").hidden) b.scrollIntoView({ block: "end", behavior: "smooth" });
+  }
+}
+function stopRec(cancel) { if (rec) { cancelled = !!cancel; rec.stop(); } }
+function showRec(lang) {
+  $("spkEn").classList.toggle("rec", lang === home());
+  $("spkXx").classList.toggle("rec", !!lang && lang !== home());
+  $("paneEnBox").classList.toggle("live", lang === home());
+  $("paneXxBox").classList.toggle("live", !!lang && lang !== home());
+}
+
+// ---------- keys (mirrors turns.py: tested there) ----------
+const held = new Set(); let conflict = false; const releaseTimers = {};
+function langForKey(code) {
+  if (S.mode === "listen") return null;
+  if (S.mode === "table") return (S.swap ? { ShiftLeft: S.lang, ShiftRight: home() } : { ShiftLeft: home(), ShiftRight: S.lang })[code] || null;
+  if ((S.mode === "solo" || S.mode === "text") && code === "ShiftRight") return S.turn === "en" ? home() : S.lang;
+  return null;
+}
+function typing(el) { return el && (el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.tagName === "INPUT"); }
+function padInFront() { return document.hasFocus() && !document.hidden; }
+document.addEventListener("keydown", (e) => {
+  if (!padInFront()) return;   // the speech pad owns the keys when this window is behind it
+  if (e.ctrlKey && e.code === "Period") { e.preventDefault(); setSide(document.body.classList.contains("no-side")); return; }
+  if (e.ctrlKey && e.code === "KeyS") { e.preventDefault(); toggleSplit(); return; }   // not the browser's "save page"
+  if (e.ctrlKey && /^Digit[1-5]$/.test(e.code)) { e.preventDefault(); setMode(["table", "solo", "live", "text", "listen"][+e.code.slice(5) - 1]); return; }
+
+  if (e.code === "Escape") { if (!$("split").hidden) toggleSplit(false); document.activeElement.blur(); return; }
+  // Caps Lock (Bloq Mayús): start / stop hands-free recording, its light on while recording (speech pad habit).
+  // Before the typing check: it works even with the text box focused.
+  if (e.code === "CapsLock") {
+    if (e.repeat || S.mode === "listen") return;
+    if (rec) { latched = false; showLatch(); stopRec(false); return; }
+    const l = S.mode === "table" ? (S.swap ? S.lang : home()) : (S.turn === "en" ? home() : S.lang);
+    latched = true; showLatch(); startRec(l); return;
+  }
+  const shiftKey = e.code === "ShiftLeft" || e.code === "ShiftRight";
+  if (typing(document.activeElement) && !(shiftKey && document.activeElement.tagName !== "TEXTAREA")) return;
+  if (e.code === "Tab" && S.mode === "solo") { e.preventDefault(); S.turn = S.turn === "en" ? "xx" : "en"; render(); return; }
+  if (e.code === "Space" && !(document.activeElement && document.activeElement.tagName === "BUTTON")) {
+    e.preventDefault();
+    if (!$("split").hidden && selRow && !isCur(itemOfRow(selRow))) playRow(selRow); else togglePlay();
+    return;
+  }
+  if (!$("split").hidden && (e.code === "ArrowUp" || e.code === "ArrowDown")) { e.preventDefault(); stepRow(e.code === "ArrowUp" ? -1 : 1); return; }
+  if (e.code.startsWith("Arrow")) { moveFocus(e); return; }
+  // Enter (empty box, not typing): start / stop hands-free recording for the default side
+  if (e.code === "Enter" || e.code === "NumpadEnter") {
+    if (S.mode === "listen") return;
+    e.preventDefault();
+    if (rec) { latched = false; showLatch(); stopRec(false); return; }
+    const l = S.mode === "table" ? (S.swap ? S.lang : home()) : (S.turn === "en" ? home() : S.lang);
+    latched = true; showLatch(); startRec(l); return;
+  }
+  const lang = langForKey(e.code);
+  if (!lang) return;
+  e.preventDefault();
+  if (releaseTimers[e.code]) { clearTimeout(releaseTimers[e.code]); delete releaseTimers[e.code]; return; } // auto-repeat
+  if (held.has(e.code)) return;
+  if (latched && rec) {                    // hands-free take running: this tap stops it
+    latched = false; showLatch(); ignoreUp.add(e.code); stopRec(false); return;
+  }
+  held.add(e.code); downAt[e.code] = performance.now();
+  if (held.size > 1) { conflict = true; stopRec(true); return; }
+  startRec(lang);
+});
+// Hands-free (latch): a quick tap of a talk key keeps recording after you let go; tap again to stop.
+// Holding the key still works as before. Enter does the same for the default side.
+let latched = false; const downAt = {}; const ignoreUp = new Set();
+const TAP_MS = 350;
+function showLatch() {
+  document.body.classList.toggle("latched", latched);
+  if (latched) status("🔒 Recording hands-free… tap the key (or Enter) again to stop.");
+}
+document.addEventListener("keyup", (e) => {
+  if (!padInFront()) return;
+  if (ignoreUp.has(e.code)) { ignoreUp.delete(e.code); return; }
+  if (!held.has(e.code)) return;
+  if (S.latch && !conflict && performance.now() - (downAt[e.code] || 0) < TAP_MS) {   // a tap: stay recording
+    held.delete(e.code); latched = true; showLatch(); return;
+  }
+  // release only counts after 250 ms with no new press (key auto-repeat lesson from the speech pad)
+  releaseTimers[e.code] = setTimeout(() => {
+    delete releaseTimers[e.code]; held.delete(e.code);
+    if (conflict) { if (!held.size) conflict = false; return; }
+    stopRec(false);
+  }, 250);
+});
+window.addEventListener("blur", () => {
+  const releasing = Object.keys(releaseTimers).length > 0;
+  for (const k of Object.keys(releaseTimers)) { clearTimeout(releaseTimers[k]); delete releaseTimers[k]; }
+  if (rec && held.size && !conflict) { if (releasing) stopRec(false); else { latched = true; showLatch(); } }
+  held.clear(); ignoreUp.clear(); conflict = false;
+});
+function moveFocus(e) {
+  const items = [...document.querySelectorAll(".side button, .side select, .typerow button, .take button")];
+  const i = items.indexOf(document.activeElement);
+  const d = (e.code === "ArrowRight" || e.code === "ArrowDown") ? 1 : -1;
+  if (document.activeElement.tagName === "SELECT" && (e.code === "ArrowUp" || e.code === "ArrowDown")) return;
+  e.preventDefault();
+  items[(i + d + items.length) % items.length]?.focus();
+}
+
+// ---------- typing ----------
+// ASCII is not a language. "this is a test" and "das ist ein Test" look the same to a script check,
+// so a plain Latin line follows whose turn it is, then a few small words.
+const EN_WORDS = new Set("a an the this that these those is are was were am be i you we they it to of and or for on in hello test".split(" "));
+const XX_WORDS = {
+  en: [...EN_WORDS],
+  es: "el la los las un una es son y no yo que de en con por para hola esto está gracias".split(" "),
+  it: "il lo la gli un una è sono e non io che di in con per ciao questo grazie".split(" "),
+  fr: "le la les un une est sont et ne pas je que de dans avec pour bonjour ce merci".split(" "),
+  ca: "el la els les un una és són i no jo que de en amb per hola això gràcies".split(" "),
+  de: "das der die den dem ein eine ist und nicht ich sie wir mit auf".split(" "),
+  nl: "de het een is en niet ik jij wij van voor naar".split(" "),
+  sv: "det den en ett är och inte jag du vi på".split(" "),
+  no: "det den ei et er og ikke jeg du vi på".split(" "),
+  da: "det den en et er og ikke jeg du vi på".split(" "),
+};
+function guessTypedLang(text) {
+  if (/[а-яёіїєґ]/i.test(text)) {
+    const pair = [home(), S.lang];
+    if (!pair.includes("uk")) return "ru";
+    if (!pair.includes("ru") || /[іїєґ]/i.test(text)) return "uk";
+    if (/[ыэъё]/i.test(text)) return "ru";
+    return S.mode === "table" ? S.lang : S.turn === "en" ? home() : S.lang;     // the letters fit both
+  }
+  if (/[Ա-և]/.test(text)) return "hy";
+  const latin = /^[\x00-\x7F]*$/.test(text);
+  if (!latin && (S.lang === "vi" || home() === "vi")) return "vi";
+  if (S.mode !== "table" && S.turn === "en") return home();
+  if (S.mode !== "table" && S.turn === "xx") return S.lang;
+  const words = text.toLowerCase().match(/[a-zà-ÿ]+/g) || [];
+  const score = (l) => words.filter((w) => (XX_WORDS[l] || []).includes(w)).length;
+  if (score(home()) > score(S.lang)) return home();
+  return S.lang;
+}
+$("text").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    const t = $("text").value.trim(); if (!t) return;
+    const from = guessTypedLang(t);
+    if (from !== home() && from !== S.lang) { S.lang = from; render(); }
+    $("text").value = ""; translateLine(t, from).then(() => { if (S.mode === "solo") { S.turn = S.turn === "en" ? "xx" : "en"; render(); } });
+  }
+});
+
+// ---------- live call (Ctrl+3): voice detector, a pause sends (speech pad call philosophy) ----------
+let live = null;
+async function startLive() {
+  try { recStream = recStream || await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { status("The microphone is blocked.", true); return; }
+  const ctx = new AudioContext(); const src = ctx.createMediaStreamSource(recStream);
+  const an = ctx.createAnalyser(); an.fftSize = 2048; src.connect(an);
+  const buf = new Float32Array(an.fftSize); let floor = 0.01, talking = false, quietSince = 0, busy = false;
+  live = { ctx, timer: setInterval(async () => {
+    if (busy || playing() || queue.length) return;
+    an.getFloatTimeDomainData(buf);
+    const rms = Math.sqrt(buf.reduce((s, x) => s + x * x, 0) / buf.length);
+    if (!talking) floor = floor * 0.95 + rms * 0.05;
+    const voice = rms > Math.max(0.015, floor * 3);
+    const lang = S.turn === "en" ? home() : S.lang;
+    if (voice && !rec) { talking = true; startRec(lang); }
+    if (voice) quietSince = 0; else if (talking && !quietSince) quietSince = performance.now();
+    if (talking && quietSince && performance.now() - quietSince > 1500) {
+      talking = false; quietSince = 0; busy = true;
+      const done = new Promise((ok) => { const r = rec; if (r) r.addEventListener("stop", () => setTimeout(ok, 50)); else ok(); });
+      stopRec(false); await done;
+      S.turn = S.turn === "en" ? "xx" : "en"; render();   // the other side answers next
+      busy = false;
+    }
+  }, 100) };
+  S.turn = "en"; render();
+}
+function stopLive() { if (live) { clearInterval(live.timer); live.ctx.close(); live = null; stopRec(true); } }
+
+// ---------- a voice picker for every speaker heard in this session ----------
+const seenSpk = new Set();
+const lastSaid = {};
+function saidLabel() {
+  return S.lang === "vi" ? "Last thing they said / Câu cuối họ nói:" : "Last thing they said / Последняя фраза:";
+}
+function noneLabel() {
+  return S.lang === "vi" ? "No line yet. / Chưa có câu nào." : "No line yet. / Фразы пока нет.";
+}
+function noteSpeaker(n) { if (n > 3 && !seenSpk.has(n)) { seenSpk.add(n); setTimeout(renderSpk, 0); } }
+function ensureSlot(lang, n) {
+  S.spk = S.spk || {};
+  const mine = (S.spk[lang] ||= {});
+  const all = VOICES[lang] || [];
+  if (mine[n] && all.includes(mine[n])) return;
+  const chosen = lang === home() ? $("voiceEn").value : $("voice").value;
+  const isF = (v) => FEMALE.test(v);
+  const wantF = n % 2 === 1 ? isF(chosen) : !isF(chosen);
+  const used = new Set(Object.values(mine));
+  const pool = all.filter((v) => isF(v) === wantF && !used.has(v));
+  mine[n] = pool[0] || all.find((v) => !used.has(v)) || chosen;
+  store.set("spk", S.spk);
+}
+function renderSpk() {
+  const box = $("spkVoices");
+  if (!box || !(VOICES.en || []).length) return;
+  const langs = [S.lang, home()];
+  const people = [...new Set([1, 2, 3, ...[...seenSpk].sort((a, b) => a - b)])];
+  for (const n of people) for (const l of langs) ensureSlot(l, n);
+  box.innerHTML = people.map((n) => {
+    const said = (lastSaid[n] || "").replace(/\s+/g, " ").trim();
+    const clip = said.length > 90 ? said.slice(0, 87) + "…" : said;
+    const rows = langs.map((l) => {
+      const cur = voiceFor(l, n);
+      const name = (NAMES[l] || l) + " voice";
+      return `<label class="svtop"><span>${name}</span>` +
+        `<select data-spk="${n}" data-lang="${l}">${grouped(VOICES[l] || []).replace(`value="${cur}"`, `value="${cur}" selected`)}</select>` +
+        `<button type="button" class="prev">▶ Hear</button></label>`;
+    }).join("");
+    return `<div class="svcard"><b class="who s${n}">Speaker ${n}</b>${rows}` +
+      `<div class="svsaid">${clip ? esc(saidLabel()) + " " + esc(clip) : esc(noneLabel())}</div></div>`;
+  }).join("");
+  box.querySelectorAll("select").forEach((sel) => sel.onchange = () => {
+    S.spk = S.spk || {}; (S.spk[sel.dataset.lang] ||= {})[sel.dataset.spk] = sel.value; store.set("spk", S.spk);
+  });
+  box.querySelectorAll("button.prev").forEach((b) => b.onclick = (e) => {
+    e.preventDefault();
+    const sel = b.parentElement.querySelector("select");
+    previewVoice(sel.value, sel.dataset.lang);
+  });
+}
+const previewAudio = new Audio();
+const previewCache = {};
+const PREVIEW_LINE = { en: "Hello. This is how I sound.", ru: "Здравствуйте. Вот как я звучу.", vi: "Xin chào. Đây là giọng của tôi." };
+async function previewVoice(voice, lang) {
+  const line = PREVIEW_LINE[lang] || PREVIEW_LINE.en;
+  const key = voice + "|" + line;
+  try {
+    if (!previewCache[key]) {
+      status("Playing a sample of " + voice + "…");
+      const r = await fetch("/api/say?fmt=mp3", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: line, voice }) });
+      if (!r.ok) throw new Error("sample failed");
+      previewCache[key] = URL.createObjectURL(await r.blob());
+    }
+    previewAudio.src = previewCache[key];
+    await previewAudio.play();
+    status("Sample: " + voice);
+  } catch (e) { status("Could not play " + voice + ".", true); }
+}
+
+// ---------- Whisper protocol (as in the speech pad): preload button, status light, retry ----------
+const WTXT = { off: "Whisper: off (loads on first take, or press Preload)", loading: "Whisper: loading…", ready: "Whisper: ready", busy: "Whisper: hearing…" };
+async function pollWhisper() {
+  try {
+    const st = await (await fetch("/api/status")).json(), w = st.whisper, x = st.xtts;
+    $("wdot").className = "wdot " + w; $("wtxt").textContent = WTXT[w] || w;
+    $("xdot").className = "wdot " + x; $("xtxt").textContent = "XTTS: " + ({ off: "off", loading: "loading…", ready: "ready", busy: "speaking…" }[x] || x);
+  } catch { $("wtxt").textContent = "Server not answering."; }
+}
+setInterval(() => { if (!document.hidden) pollWhisper(); }, 2000); pollWhisper();
+$("preload").onclick = async () => {
+  $("preload").disabled = true; $("wdot").className = "wdot loading"; $("wtxt").textContent = WTXT.loading;
+  const r = await fetch("/api/preload", { method: "POST" }); const o = await r.json();
+  status(r.ok ? `Whisper ready (${o.took_s}s).` : (o.error || "Preload failed."), !r.ok);
+  $("preload").disabled = false; pollWhisper();
+};
+$("preloadX").onclick = async () => {
+  $("preloadX").disabled = true; $("xdot").className = "wdot loading"; $("xtxt").textContent = "XTTS: loading…";
+  const r = await fetch("/api/preload/xtts", { method: "POST" }); const o = await r.json();
+  status(r.ok ? `XTTS ready (${o.took_s}s).` : (o.error || "XTTS preload failed."), !r.ok);
+  $("preloadX").disabled = false; pollWhisper();
+};
+$("unload").onclick = async () => {
+  $("unload").disabled = true;
+  try {
+    const r = await fetch("/api/unload", { method: "POST" });
+    status(r.ok ? "Models unloaded from RAM." : "Unload failed.", !r.ok);
+  } finally {
+    $("unload").disabled = false; pollWhisper();
+  }
+};
+window.addEventListener("pagehide", () => {
+  if (navigator.sendBeacon) navigator.sendBeacon("/api/unload?beacon=1", "{}");
+});
+let lastTake = null;
+const CALL = "call-" + Math.random().toString(36).slice(2, 10);
+async function hearTake(blob, lang) {
+  lastTake = { blob, lang }; $("retry").hidden = true;
+  status("Hearing…");
+  if (S.diar) return hearStreamed(blob, lang);
+  const r = await fetch(hearUrl(lang), { method: "POST", body: blob });
+  const out = await r.json();
+  if (!r.ok) { status(out.error || "Hearing failed.", true); $("retry").hidden = false; return; }
+  lastTake = null;
+  const turns = (out.turns && out.turns.length) ? out.turns : [{ speaker: 0, text: out.text }];
+  // translate every turn now (in order); their voices queue up in the player
+  await (await translateTake(turns, lang)).spoken;
+  if (S.mode === "solo") { S.turn = S.turn === "en" ? "xx" : "en"; render(); }
+
+}
+$("retry").onclick = () => { if (lastTake) hearTake(lastTake.blob, lastTake.lang); };
+// Who's talking on: the server sends each 15 s piece's turns as soon as Whisper has heard it, so Gemma
+// (GPU) translates piece 1 while Whisper (NPU) hears piece 2. All pieces go into one card.
+// session: shared by the work-ahead slices and the final part of one take {card, chain, spoken}
+async function hearStreamed(blob, lang, opt = {}) {
+  if (!opt.from) openLine = "";
+  const T = opt.session || { card: null, chain: Promise.resolve(), spoken: Promise.resolve() };
+  const range = (opt.from ? `&from=${opt.from.toFixed(2)}` : "") + (opt.to ? `&to=${opt.to.toFixed(2)}` : "") + (opt.nosave ? "&nosave=1" : "");
+  const r = await fetch(hearUrl(lang, `&call=${CALL}&stream=1${range}`), { method: "POST", body: blob });
+  if (!r.ok || !r.body) { if (!opt.ahead) { status("Hearing failed.", true); $("retry").hidden = false; } return; }
+  const reader = r.body.getReader(), dec = new TextDecoder();
+  let buf = "", pieces = 0, failed = false;
+  if (!opt.ahead) status("Hearing (the first part translates while the rest is heard)…");
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
+      if (!line) continue;
+      const msg = JSON.parse(line);
+      if (msg.error) { if (!opt.ahead) { status(msg.error, true); $("retry").hidden = false; } failed = true; continue; }
+      if (msg.turns && msg.turns.length) {
+        pieces++;
+        T.card = T.card || newCard(lang);
+        const turns = msg.turns, c = T.card;
+        const started = startTranslations(turns, lang, { flush: false });   // a cut ending waits for the next words
+        T.chain = T.chain.then(async () => {          // shown in order, one piece after another; never waits for speech
+          const r = await translateTake(turns, lang, c, started);
+          T.spoken = T.spoken.then(() => r.spoken);
+        });
+      }
+    }
+  }
+  if (openLine && (!opt.ahead || opt.last)) {
+    T.card = T.card || newCard(lang);
+    const started = startTranslations([], lang, { flush: true });
+    if (started.length) {
+      T.chain = T.chain.then(async () => {
+        const r = await translateTake([], lang, T.card, started);
+        T.spoken = T.spoken.then(() => r.spoken);
+      });
+    }
+  }
+  if (opt.ahead) return;                              // a work-ahead slice: the final part finishes the take
+  if (!failed) lastTake = null;
+  if (!pieces && !failed && !T.card) status("Nothing heard.");
+  await T.chain; await T.spoken;
+  if (S.mode === "solo") { S.turn = S.turn === "en" ? "xx" : "en"; render(); }
+}
+
+// ---------- work ahead: hear + translate + voice finished stretches while the person is still talking ----------
+// Each pause after AHEAD_MIN_S of speech cuts a slice: the take so far goes to the server with from/to, so only that
+// slice is heard (a recording's chunks can't be cut in the page). At release only the last part is left.
+const AHEAD_MIN_S = 12, AHEAD_PAUSE_S = 0.45, AHEAD_MAX_S = 20;
+// no pause for AHEAD_MAX_S (videos, fast talkers): cut anyway, at the quietest 100 ms of the last 1.5 s
+function quietestIn(hist, from, to) {
+  let best = null;
+  for (const [t, r] of hist) if (t >= from && t <= to && (!best || r < best[1])) best = [t, r];
+  return best ? best[0] : to;
+}
+let ahead = null;
+function startAhead(mine, mime, lang) {
+  stopAhead();
+  if (!S.ahead || !S.diar) return null;               // needs the streamed (Who's talking) path
+  const ctx = new AudioContext(), an = ctx.createAnalyser(); an.fftSize = 1024;
+  ctx.createMediaStreamSource(recStream).connect(an);
+  const buf = new Float32Array(an.fftSize), t0 = performance.now();
+  const A = { ctx, cut: 0, busy: false, quietFrom: 0, floor: 0.01, session: { card: null, chain: Promise.resolve(), spoken: Promise.resolve() } };
+  A.timer = setInterval(() => {
+    an.getFloatTimeDomainData(buf);
+    const rms = Math.sqrt(buf.reduce((a, x) => a + x * x, 0) / buf.length);
+    const now = (performance.now() - t0) / 1000;
+    (A.hist ||= []).push([now, rms]); if (A.hist.length > 40) A.hist.shift();
+    const loud = rms > Math.max(0.012, A.floor * 2.5);
+    if (!loud) A.floor = A.floor * 0.98 + rms * 0.02;
+    const recordedNow = mine.length * 0.25;
+    if (!A.busy && recordedNow - A.cut >= AHEAD_MAX_S) {          // no pause came: cut at the quietest moment
+      const cutAt = Math.min(quietestIn(A.hist, now - 1.5, now), recordedNow);
+      const from = A.cut; A.cut = cutAt; A.busy = true;
+      hearStreamed(new Blob(mine, { type: mime || "audio/webm" }), lang, { from, to: cutAt, session: A.session, ahead: true })
+        .finally(() => { A.busy = false; });
+      status(`Working ahead: ${Math.round(cutAt)} s heard while you talk…`);
+      return;
+    }
+    if (loud) { A.quietFrom = 0; return; }
+    if (!A.quietFrom) A.quietFrom = now;
+    const recorded = mine.length * 0.25;               // audio actually in the chunks so far (250 ms each)
+    const cutAt = Math.min(A.quietFrom + 0.15, recorded);
+    if (A.busy || now - A.quietFrom < AHEAD_PAUSE_S || cutAt - A.cut < AHEAD_MIN_S) return;
+    A.busy = true;
+    const from = A.cut; A.cut = cutAt;
+    hearStreamed(new Blob(mine, { type: mime || "audio/webm" }), lang, { from, to: cutAt, session: A.session, ahead: true })
+      .finally(() => { A.busy = false; });
+    status(`Working ahead: ${Math.round(cutAt)} s heard while you talk…`);
+  }, 100);
+  ahead = A;
+  return A;
+}
+function stopAhead() { if (ahead) { clearInterval(ahead.timer); ahead.ctx.close(); } const a = ahead; ahead = null; return a; }
+
+// ---------- Listen mode (Ctrl+5): hear the conversation around you, show it, never speak, keep nothing ----------
+// One long recording; every pause after LISTEN_MIN_S of speech sends the new stretch (from/to) to be heard with speaker
+// labels and translated into one running card. The recording restarts every 10 min so it never grows too big.
+const LISTEN_MIN_S = 8, LISTEN_RESTART_S = 600;
+let listen = null;
+async function startListen() {
+  stopListen();
+  try { recStream = recStream || await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { status("The microphone is blocked. Allow it for 127.0.0.1.", true); return; }
+  const lang = S.lang;                       // the conversation's language; translated to English
+  const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "";
+  const ctx = new AudioContext(), an = ctx.createAnalyser(); an.fftSize = 1024;
+  ctx.createMediaStreamSource(recStream).connect(an);
+  const buf = new Float32Array(an.fftSize);
+  const L = { ctx, lang, mime, busy: false };
+  const begin = () => {
+    L.chunks = []; L.cut = 0; L.t0 = performance.now(); L.quietFrom = 0; L.floor = 0.01; L.hist = [];
+    L.session = { card: null, chain: Promise.resolve(), spoken: Promise.resolve() };
+    L.rec = new MediaRecorder(recStream, mime ? { mimeType: mime } : undefined);
+    const mine = L.chunks;
+    L.rec.ondataavailable = (e) => { if (e.data && e.data.size) mine.push(e.data); };
+    L.rec.start(250);
+    startPreview(mine, mime, lang);           // the words being said right now, live
+  };
+  const send = (to) => {
+    const from = L.cut; L.cut = to; L.busy = true;
+    hearStreamed(new Blob(L.chunks, { type: mime || "audio/webm" }), lang, { from, to, session: L.session, ahead: true, nosave: true })
+      .finally(() => { L.busy = false; });
+  };
+  begin();
+  $("spkXx").classList.add("rec"); $("paneXxBox").classList.add("live");
+  L.timer = setInterval(() => {
+    an.getFloatTimeDomainData(buf);
+    const rms = Math.sqrt(buf.reduce((a, x) => a + x * x, 0) / buf.length);
+    const now = (performance.now() - L.t0) / 1000, recorded = L.chunks.length * 0.25;
+    (L.hist ||= []).push([now, rms]); if (L.hist.length > 40) L.hist.shift();
+    const loud = rms > Math.max(0.012, L.floor * 2.5);
+    if (!loud) L.floor = L.floor * 0.98 + rms * 0.02;
+    if (!L.busy && recorded - L.cut >= AHEAD_MAX_S) {
+      send(Math.min(quietestIn(L.hist, now - 1.5, now), recorded));
+      status(`Listening… ${Math.round(L.cut)} s heard`);
+      return;
+    }
+    if (loud) { L.quietFrom = 0; return; }
+    if (!L.quietFrom) L.quietFrom = now;
+    const cutAt = Math.min(L.quietFrom + 0.15, recorded);
+    if (!L.busy && now - L.quietFrom >= AHEAD_PAUSE_S && cutAt - L.cut >= LISTEN_MIN_S) {
+      send(cutAt);
+      status(`Listening… ${Math.round(cutAt)} s heard`);
+    }
+    if (now > LISTEN_RESTART_S && !L.busy) {   // start a fresh recording (and card) every 10 min
+      const old = L.rec; old.onstop = null; old.stop(); begin();
+    }
+  }, 100);
+  listen = L;
+  status("Listening only: shows what is said around you, never speaks, saves nothing.");
+}
+function stopListen() {
+  if (!listen) return;
+  const L = listen; listen = null;
+  clearInterval(L.timer);
+  const recorded = L.chunks.length * 0.25;
+  if (recorded - L.cut > 1) send2(L, recorded);    // hear the last stretch too
+  try { L.rec.stop(); } catch {}
+  stopPreview();
+  L.ctx.close();
+  $("spkXx").classList.remove("rec"); $("paneXxBox").classList.remove("live");
+}
+function send2(L, to) {
+  hearStreamed(new Blob(L.chunks, { type: L.mime || "audio/webm" }), L.lang, { from: L.cut, to, session: L.session, ahead: true, nosave: true, last: true });
+}
+
+// ---------- split view ----------
+function addBubbles(id, sp, xxHtml, enHtml, from) {
+  for (const [pane, html] of [["paneXx", xxHtml], ["paneEn", enHtml]]) {
+    const b = document.createElement("div");
+    b.className = `bubble s${sp || 1} from-${from}`;
+    b.dataset.row = id;
+    b.innerHTML = `<button class="bplay" title="Play this">▶</button>` + (sp ? `<b class="who s${sp}">Speaker ${sp}</b><br>` : "") + html;
+    b.tabIndex = -1;
+    b.onclick = () => { selectRow(id); playRow(id); };
+    $(pane).append(b);
+    if (!$("split").hidden) b.scrollIntoView({ block: "end", behavior: "smooth" });
+  }
+}
+function itemOfRow(id) {
+  for (const card of document.querySelectorAll(".take")) for (const it of card._items || []) if (it.el && it.el.dataset.row === id) return it;
+  return null;
+}
+// choose what plays in split view: click a bubble, or ↑/↓ then Space
+let selRow = null;
+function selectRow(id) {
+  selRow = id;
+  document.querySelectorAll(".bubble.sel").forEach((e) => e.classList.remove("sel"));
+  followLock = Date.now();
+  document.querySelectorAll(`.bubble[data-row="${id}"]`).forEach((e) => { e.classList.add("sel"); if (!following) e.scrollIntoView({ block: "nearest", behavior: "smooth" }); });
+}
+function playRow(id) {
+  const it = itemOfRow(id); if (!it) return;
+  if (isCur(it)) { audio.paused ? audio.play() : audio.pause(); return; }
+  replay(it);
+}
+function stepRow(d) {
+  const ids = [...$("paneEn").querySelectorAll(".bubble")].map((b) => b.dataset.row);
+  if (!ids.length) return;
+  const at = ids.indexOf(selRow ?? (current && current.el && current.el.dataset.row));
+  selectRow(ids[Math.max(0, Math.min(ids.length - 1, at < 0 ? ids.length - 1 : at + d))]);
+}
+$("sPrev").onclick = () => { stepRow(-1); playRow(selRow); };
+$("sNext").onclick = () => { stepRow(1); playRow(selRow); };
+$("sBack").onclick = () => $("pBack").click();
+$("sFwd").onclick = () => $("pFwd").click();
+$("sPos").oninput = () => { if (audio.duration) audio.currentTime = audio.duration * $("sPos").value / 1000; };
+audio.addEventListener("timeupdate", () => {
+  if (!audio.duration) return;
+  $("sPos").value = $("pPos").value; $("sTime").textContent = $("pTime").textContent;
+  if (current && current.el && current.el.dataset.row && selRow !== current.el.dataset.row && !$("split").hidden) selectRow(current.el.dataset.row);
+});
+function toggleSplit(on = $("split").hidden) {
+  $("split").hidden = !on;
+  document.body.classList.toggle("in-split", on);
+  $("paneXxHead").innerHTML = NAMES[S.lang] + flags(S.lang);
+  document.querySelector("#paneEnBox .pane-head span").innerHTML = NAMES[home()] + flags(home());
+  if (on) { $("paneXx").scrollTop = $("paneXx").scrollHeight; $("paneEn").scrollTop = $("paneEn").scrollHeight; }
+}
+$("splitBtn").onclick = () => toggleSplit(true);
+const swapSides = () => { S.swap = !S.swap; render(); status(S.swap ? `${NAMES[home()]} sits on the right (Right Shift).` : `${NAMES[home()]} sits on the left (Left Shift).`); };
+$("swapBtn").onclick = swapSides; $("tSwap").onclick = swapSides;
+$("splitExit").onclick = () => toggleSplit(false);
+$("splitPlay").onclick = togglePlay;
+// keep both panes on the same place in the conversation
+let syncing = false;
+for (const [a, b] of [["paneXx", "paneEn"], ["paneEn", "paneXx"]]) $(a).addEventListener("scroll", () => {
+  if (syncing || Date.now() - followLock < 1200) return; syncing = true;
+  const A = $(a), B = $(b);
+  B.scrollTop = (A.scrollTop / Math.max(1, A.scrollHeight - A.clientHeight)) * (B.scrollHeight - B.clientHeight);
+  requestAnimationFrame(() => syncing = false);
+});
+setInterval(() => { if (!$("split").hidden) { $("splitStatus").textContent = $("status").textContent; $("splitW").textContent = $("wtxt").textContent; } }, 500);
+// the bubble being spoken stays in view
+
+
+// ---------- follow: keep the line being spoken in view ----------
+let following = store.get("follow", true);
+var followLock = 0;
+function showFollow() { $("follow").classList.toggle("on", following); $("follow").textContent = following ? "📍 Following" : "📍 Follow"; }
+function jumpToCurrent() {
+  if (!current || !current.el) return;
+  const inSplit = !$("split").hidden;
+  // split view: only the two bubbles (each pane on its own); page view: only the card row
+  const els = sameRow(current.el).filter((e) => inSplit ? e.classList.contains("bubble") : !e.classList.contains("bubble"));
+  followLock = Date.now();          // the pane scroll-sync must not undo this (it was dragging the panes back)
+  els.forEach((e) => e.scrollIntoView({ block: "center", behavior: "auto" }));
+}
+$("follow").onclick = () => { following = true; store.set("follow", true); showFollow(); jumpToCurrent(); };
+let autoScrolling = 0;
+const markAuto = () => { autoScrolling = Date.now(); };
+for (const ev of ["wheel", "touchmove"]) for (const t of [window, $("paneXx"), $("paneEn")]) t.addEventListener(ev, () => {
+  // a wheel or touch is always the person (scripted scrolling never fires these): let go
+  if (following) { following = false; store.set("follow", false); showFollow(); }
+}, { passive: true });
+// Teleprompter: every frame, glide each view so the word being spoken sits in the middle of it.
+function glideTo(box, target) {               // box = a pane, or null for the page itself
+  const r = target.getBoundingClientRect();
+  const mid = box ? box.getBoundingClientRect().top + box.clientHeight / 2 : window.innerHeight / 2;
+  const delta = (r.top + r.height / 2) - mid;
+  if (Math.abs(delta) < 2) return;
+  const step = delta * 0.3;                   // ease (20 steps a second): about a third of a second to settle
+  if (box) box.scrollTop += step; else window.scrollBy(0, step);
+}
+// ~20 times a second, only while a line plays: every frame cost Firefox's page process 125 % CPU and
+// may have starved the audio (crackling, 21:07)
+// runs only while audio plays (a frame loop that never stopped kept Firefox's page process busy: heat, 21:14)
+let lastGlide = 0, prompting = false;
+function prompter(ts) {
+  if (audio.paused || audio.ended) { prompting = false; return; }
+  requestAnimationFrame(prompter);
+  if (!following || !current || !current.el || document.hidden) return;
+  if (ts - lastGlide < 50) return;
+  lastGlide = ts;
+  followLock = Date.now(); autoScrolling = Date.now();
+  const inSplit = !$("split").hidden;
+  for (const e of sameRow(current.el)) {
+    const isBubble = e.classList.contains("bubble");
+    if (inSplit !== isBubble) continue;
+    const word = e.querySelector(".sw.now") || e;     // the spoken word if this side has one, else the bubble/row
+    glideTo(isBubble ? e.closest(".pane-body") : null, word);
+  }
+}
+audio.addEventListener("play", () => { if (!prompting) { prompting = true; requestAnimationFrame(prompter); } });
+showFollow();
+
+// ---------- settings panel fold ----------
+function setSide(show) { document.body.classList.toggle("no-side", !show); store.set("side", show); }
+$("sideBtn").onclick = () => setSide(document.body.classList.contains("no-side"));
+setSide(store.get("side", true));
+
+// ---------- live load bar ----------
+async function pollLoad() {
+  try {
+    const v = await (await fetch("/api/load")).json(), b = v.busy;
+    const set = (id, on, text) => { $(id).textContent = text; $(id).classList.toggle("busy", !!on); };
+    set("lCpu", v.cpu > 40, `CPU ${Math.round(v.cpu)}%`);
+    set("lNpu", b.whisper, b.whisper ? "NPU Whisper hearing" : "NPU Whisper idle");
+    set("lGpu", b.gemma > 0, b.gemma ? `GPU Gemma ×${b.gemma}` : "GPU Gemma idle");
+    set("lVoice", b.voices > 0, b.voices ? `Voices ×${b.voices}` : "Voices idle");
+    set("lTemp", v.temp_c >= 90, `${Math.round(v.temp_c)} °C`);
+    $("lTemp").classList.toggle("hot", v.temp_c >= 90);
+    const waitingVoices = queue.filter((it) => !it._made).length;
+    $("lWait").textContent = `waiting: ${waitingVoices} voice${waitingVoices === 1 ? "" : "s"}, ${waiting.length} translation${waiting.length === 1 ? "" : "s"}`;
+    // an engine idle while its work waits = wasted time: mark it
+    $("lVoice").classList.toggle("idlewaste", !b.voices && waitingVoices > 0);
+    $("lGpu").classList.toggle("idlewaste", !b.gemma && waiting.length > 0);
+  } catch {}
+}
+setInterval(() => { if (!document.hidden) pollLoad(); }, 1500); pollLoad();
+
+// ---------- start ----------
+fetch("/api/voices").then((r) => r.json()).then((v) => { VOICES = v; render(); prepareLangs(); });
+render();
+</script>
+</body>
+</html>
