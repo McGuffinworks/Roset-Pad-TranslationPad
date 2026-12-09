@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-MODEL_DIR = Path("openvino-models/Kokoro-82M-int8-ov")
+MODEL_DIR = Path(__file__).resolve().parent / "openvino-models/Kokoro-82M-int8-ov"
 
 
 def embedding(pipe, voice):

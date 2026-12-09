@@ -1,4 +1,5 @@
 """Translation seam: translate(text, direction, quality, tone) -> Translation."""
+import os
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -11,6 +12,11 @@ FAST = {d: f"opus-mt-{d}" for d in ("en-ru", "ru-en", "en-vi", "vi-en")}
 class Translation:
     text: str
     gloss: list = field(default_factory=list)  # [(word, literal, translit)], empty for fast
+
+
+def _has_fast(direction):
+    """The small optional models. Without them everything goes to the translation server."""
+    return direction in FAST and (MODELS / FAST[direction]).is_dir()
 
 
 @lru_cache(maxsize=None)
@@ -30,7 +36,7 @@ def unload():
     gc.collect()
 
 
-LMSTUDIO = "http://127.0.0.1:1234/v1/chat/completions"
+LMSTUDIO = os.environ.get("TPAD_TRANSLATE_URL", "http://127.0.0.1:1234/v1/chat/completions")
 # Hy-MT3 1.8B Q8 in LM Studio. Q4 was hy-mt3-1.8b. Gemma was gemma-4-e4b-it.
 SMART_MODEL = "hy-mt3-1.8b-q8"
 TONES = {
@@ -180,7 +186,7 @@ def gloss(text, lang="ru", quality="fast", reader="en"):
     A Russian reader gets the sounds in Cyrillic; Russian words get Latin letters.
     fast: every word, instant: spelling from a fixed table, meaning from the small translation model per word.
     smart: asks Gemma (nicer meanings, but slow and can skip words on long text)."""
-    if quality == "fast" and f"{lang}-{reader}" in FAST and reader != "vi":   # Opus en-vi babbles on single words
+    if quality == "fast" and _has_fast(f"{lang}-{reader}") and reader != "vi":   # Opus en-vi babbles on single words
         ws = _words(text)
         if not ws:
             return []
@@ -239,9 +245,11 @@ def _gloss_smart(text, lang="ru", reader="en"):
 
 def translate(text, direction="en-ru", quality="fast", tone="neutral", previous="", speaker=""):
     if "hy" in direction.split("-"):
+        if not NLLB.is_dir():
+            raise RuntimeError("Armenian is not set up in this copy (see SETUP-WITH-AI.md).")
         return Translation(_nllb_text(text, *direction.split("-")))
     # Opus exists only for en↔ru and en↔vi. Every other pair is Smart (Hy-MT3).
-    if quality == "smart" or direction not in FAST:
+    if quality == "smart" or not _has_fast(direction):
         return _smart(text, direction, tone, previous, speaker)
     model, tok = _fast(direction)
     src = tok.convert_ids_to_tokens(tok.encode(text))

@@ -1,5 +1,7 @@
 """Translation pad server: http://127.0.0.1:8102/ (the speech pad keeps 8101)."""
 import json
+import os
+import subprocess
 import sys
 import threading
 import time
@@ -7,12 +9,17 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+if os.name == "nt" and not sys.flags.utf8_mode:      # Windows: files and pipes must be UTF-8
+    os.environ["PYTHONUTF8"] = "1"
+    if __name__ == "__main__":
+        raise SystemExit(subprocess.call([sys.executable, *sys.argv]))
+
 import hear
 import translator
 import voice
 
 HERE = Path(__file__).resolve().parent
-PORT = 8102
+PORT = int(os.environ.get("TPAD_PORT", "8102"))
 MAX_BYTES = 40_000_000
 LOG = HERE / "events.log"
 _cpu_prev = None
@@ -58,6 +65,8 @@ def _schedule_unload(delay_s=5.0):
 def _cpu_percent():
     """Whole-CPU busy % since the last call (from /proc/stat)."""
     global _cpu_prev
+    if not os.path.exists("/proc/stat"):             # Windows and Mac: not shown
+        return 0.0
     with open("/proc/stat") as f:
         v = [int(x) for x in f.readline().split()[1:]]
     idle, total = v[3] + v[4], sum(v)

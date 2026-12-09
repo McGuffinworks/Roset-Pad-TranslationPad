@@ -16,6 +16,13 @@ The pad was built on one laptop: Linux, Intel Core Ultra with an NPU and Arc gra
 | Translate | `translator.py` | Hy-MT3 1.8B (Q8 GGUF) in LM Studio on the GPU; NLLB 1.3B (CTranslate2) for Armenian |
 | Speak | `voice.py` | Kokoro, Piper, Silero, XTTS, VieNeu, on the CPU |
 
+## Quick start first
+
+`python start.py` (or `start-windows.bat` / `start-mac.command`) installs `requirements.txt` into `.venv`, downloads
+Whisper (OpenVINO), Kokoro and Piper voices and Hy-MT3 1.8B, starts `llama-server` and the pad. Try that and
+`python ci/roundtrip.py` **before porting anything**. It has been run on Linux only. Left out of the quick start:
+Armenian, XTTS, Silero, VieNeu, speaker labels, the small "fast" translation models.
+
 ## Steps
 
 **1. Inventory.** Record OS, CPU cores, GPU and its memory, NPU, free RAM and free disk in `MACHINE.md`. Ask the user which languages they need.

@@ -3,8 +3,10 @@ English: Kokoro voices (natural, the speech pad's engine) in a child process; Ru
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import wave
 from functools import lru_cache
@@ -12,7 +14,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 PIPER = HERE / "models" / "piper"
-OV_PYTHON = Path.home() / "Documents/Localai/openvino/.venv/bin/python"
+OV_PYTHON = Path(os.environ.get("TPAD_OV_PYTHON") or sys.executable)
 SILERO_RU = HERE / "models" / "silero" / "v4_ru.pt"
 SILERO = ["xenia", "baya", "kseniya", "aidar", "eugene"]   # natural Russian, fast on CPU (non-commercial licence)
 KOKORO = ["af_heart", "af_bella", "af_nicole", "am_michael", "am_fenrir", "bf_emma", "bm_george"]
@@ -48,8 +50,16 @@ def _plan():
     return p["cpus"], p["threads"]
 
 
+# The core numbers in PERF belong to the 22-thread chip it was built on. Elsewhere the system picks.
+TASKSET = shutil.which("taskset") if (os.cpu_count() or 0) >= 22 else None
+
+
+def _on_cores(cpus):
+    return [TASKSET, "-c", cpus] if TASKSET else []
+
+
 def _pin(proc, cpus):
-    if proc is not None and proc.poll() is None:
+    if TASKSET and proc is not None and proc.poll() is None:
         subprocess.run(["taskset", "-a", "-p", "-c", cpus, str(proc.pid)], capture_output=True)
 
 
@@ -142,7 +152,7 @@ def load_vieneu():
 
 
 def _vieneu(text, voice):
-    out = f"/tmp/tpad-vie-{os.getpid()}-{threading.get_ident()}.wav"
+    out = f"{tempfile.gettempdir()}/tpad-vie-{os.getpid()}-{threading.get_ident()}.wav"
     with _vlock:
         load_vieneu()
         _vproc.stdin.write(json.dumps({"text": text, "voice": voice, "out": out}, ensure_ascii=False) + "\n")
@@ -167,10 +177,10 @@ _klock = threading.Lock()
 
 def _kokoro(text, voice):
     global _kproc
-    out = f"/tmp/tpad-say-{os.getpid()}-{threading.get_ident()}.wav"
+    out = f"{tempfile.gettempdir()}/tpad-say-{os.getpid()}-{threading.get_ident()}.wav"
     with _klock:
         if _kproc is None or _kproc.poll() is not None:
-            _kproc = subprocess.Popen(["taskset", "-c", PERF[_perf]["cpus"], str(OV_PYTHON), "-u", str(HERE / "kokoro_worker.py"),
+            _kproc = subprocess.Popen([*_on_cores(PERF[_perf]["cpus"]), str(OV_PYTHON), "-u", str(HERE / "kokoro_worker.py"),
                                        str(PERF[_perf]["threads"] // 2)],
                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         _pin(_kproc, _plan()[0])
@@ -239,7 +249,7 @@ def _xspawn(i):
     """Start worker i (~50 s load). Called without _xcond held; the entry is marked loading."""
     w = _xpool[i]
     cpus = _xslots()[i][0] if i < len(_xslots()) else PERF[_perf]["cpus"]
-    proc = subprocess.Popen(["taskset", "-c", cpus, str(XTTS_PY), "-u", str(HERE / "xtts_worker.py")],
+    proc = subprocess.Popen([*_on_cores(cpus), str(XTTS_PY), "-u", str(HERE / "xtts_worker.py")],
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
                             env={**os.environ, "TTS_HOME": str(HERE / "models" / "xtts")})
     ok = '"ready"' in proc.stdout.readline()
@@ -377,7 +387,7 @@ def xtts_status():
 
 def _xtts(text, voice):
     short, lang = voice.rsplit("-", 1)
-    out = f"/tmp/tpad-xtts-{os.getpid()}-{threading.get_ident()}.wav"
+    out = f"{tempfile.gettempdir()}/tpad-xtts-{os.getpid()}-{threading.get_ident()}.wav"
     i = _xget()
     try:
         w = _xpool[i]

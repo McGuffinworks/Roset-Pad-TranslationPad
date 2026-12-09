@@ -12,6 +12,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -49,16 +50,17 @@ def is_channel_bumper(text):
     return len(without_bumper(raw).split()) <= 3
 
 
-OV_PYTHON = Path.home() / "Documents/Localai/openvino/.venv/bin/python"
-WHISPER = Path("openvino-models/whisper-large-v3-turbo-int8-ov")
+HERE = Path(__file__).resolve().parent
+OV_PYTHON = Path(os.environ.get("TPAD_OV_PYTHON") or sys.executable)
+WHISPER = HERE / "openvino-models/whisper-large-v3-turbo-int8-ov"
 # Turbo is strong in English and weak in Vietnamese. PhoWhisper was trained on Vietnamese.
-PHO = Path("models/PhoWhisper-small")
+PHO = HERE / "models/PhoWhisper-small"
 # Plain Whisper garbles Armenian. This is the same model trained on Armenian.
-ARM = Path("models/whisper-turbo-armenian-ct2")
+ARM = HERE / "models/whisper-turbo-armenian-ct2"
 # Turbo's Russian error rate is about twice a model trained on Russian. GigaAM-v4 is that model.
-GIGA = Path("models/GigaAM-v4")
-CACHE = "openvino-models/.npucache-words"  # same blob as the pad: no 2 min compile
-DEVICE = os.environ.get("TPAD_STT_DEVICE", "NPU").upper()
+GIGA = HERE / "models/GigaAM-v4"
+CACHE = str(HERE / "openvino-models/.npucache-words")  # same blob as the pad: no 2 min compile
+DEVICE = os.environ.get("TPAD_STT_DEVICE", "NPU" if os.path.exists("/dev/accel/accel0") else "CPU").upper()
 HEAR_IDLE_S = 300
 MIN_FREE_MB = 3072
 HOT_C = 100.0
@@ -136,6 +138,8 @@ def _package_c():
 
 
 def _free_mb():
+    if not os.path.exists("/proc/meminfo"):          # Windows and Mac: the system manages memory
+        return 1 << 20
     for line in open("/proc/meminfo"):
         if line.startswith("MemAvailable"):
             return int(line.split()[1]) // 1024
@@ -497,7 +501,7 @@ def hear_turns_stream(blob, lang="en", call="solo", start_s=0.0, end_s=None, eng
         pcm = pcm[a:b]
         if len(pcm) < 16000 * 4 * 0.3:          # under 0.3 s: nothing to hear
             return
-        path = f"/tmp/tpad-hear-{os.getpid()}-{threading.get_ident()}.f32"
+        path = f"{tempfile.gettempdir()}/tpad-hear-{os.getpid()}-{threading.get_ident()}.f32"
         Path(path).write_bytes(pcm)
         if lang == "vi" and (PHO / "config.json").is_file():
             try:
@@ -585,7 +589,7 @@ def _hear(blob, lang, tail_s, wait, call, engine="", start_s=0.0):
             pcm = pcm[int(start_s * 16000) * 4:]
         elif tail_s:
             pcm = pcm[-int(tail_s * 16000) * 4:]       # float32 = 4 bytes per sample
-        path = f"/tmp/tpad-hear-{os.getpid()}-{threading.get_ident()}.f32"   # one file per caller
+        path = f"{tempfile.gettempdir()}/tpad-hear-{os.getpid()}-{threading.get_ident()}.f32"   # one file per caller
         Path(path).write_bytes(pcm)
         if lang == "vi" and (PHO / "config.json").is_file():
             try:
@@ -848,7 +852,7 @@ def _worker():
                     return
                 if ru:
                     import wave
-                    path = f"/tmp/tpad-giga-{os.getpid()}.wav"
+                    path = f"{tempfile.gettempdir()}/tpad-giga-{os.getpid()}.wav"
                     try:
                         with wave.open(path, "w") as w:
                             w.setnchannels(1)
@@ -1047,7 +1051,7 @@ def _giga_main():
         try:
             job = json.loads(line)
             audio = np.fromfile(job["path"], dtype=np.float32)
-            wav = f"/tmp/tpad-giga-{os.getpid()}.wav"
+            wav = f"{tempfile.gettempdir()}/tpad-giga-{os.getpid()}.wav"
             with wave.open(wav, "w") as w:
                 w.setnchannels(1)
                 w.setsampwidth(2)

@@ -10,7 +10,12 @@ Two people, two languages, one laptop. Each person holds a key, talks, and the o
 
 ## Set it up
 
-Open this folder in an AI coding agent that can run commands (Claude Code, Codex, Gemini CLI, Cursor…) and paste:
+Windows (64-bit) or a Mac with an Apple chip: install Python, `ffmpeg` and `llama.cpp`
+(Windows: `winget install ffmpeg llama.cpp`; Mac: `brew install ffmpeg llama.cpp`), then double-click
+`start-windows.bat` or `start-mac.command`. Linux: `python3 start.py`. It asks before downloading about 3.5 GB.
+This start has 13 languages (not Armenian) and no speaker labels. **Not yet tried on a real Windows computer or Mac.**
+
+For more voices, Armenian, or tuning to your computer, open this folder in an AI coding agent that can run commands (Claude Code, Codex, Gemini CLI, Cursor…) and paste:
 
 > Read SETUP-WITH-AI.md and fit this translation pad to my computer. Ask me before you download or install anything.
 
